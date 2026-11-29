@@ -47,32 +47,6 @@ final class Settings {
         set("autostartInTray", on);
     }
 
-    /** Retrain the display link while the monitor shows another computer, so the picture comes back. */
-    boolean fixPicture() {
-        return bool("fixPicture", true);
-    }
-
-    void setFixPicture(boolean on) throws IOException {
-        set("fixPicture", on);
-    }
-
-    /**
-     * The monitor input this computer is connected to (an MCCS input code), learned while
-     * Pantalla's window had focus; -1 until then. Keyed by monitor name.
-     */
-    int homeInput(String monitor) {
-        try {
-            return Integer.parseInt(p.getProperty("homeInput." + monitor, "-1").strip());
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    void setHomeInput(String monitor, int input) throws IOException {
-        p.setProperty("homeInput." + monitor, Integer.toString(input));
-        save();
-    }
-
     void setTray(boolean on) throws IOException {
         set("tray", on);
     }

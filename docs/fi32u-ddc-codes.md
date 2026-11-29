@@ -60,7 +60,7 @@ write Black Equalizer = 10:       51 85 03 E0 02 00 0A <chk>
 | `E0 2C` | Picture Mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7 Custom 1, 8 Custom 2, 9 Custom 3 | write tested. The manual lists "VS mode" and "Green" instead; this firmware shows Arcade |
 | `E0 31` | Picture → Advance Contrast | 0–2 | confirmed (0 → 1) |
 | `E0 37` | Game Assist → Crosshair | 0 off, 1–4 styles | confirmed (published) |
-| `E0 69` | KVM switch | 0 USB-B, 1 USB-C | published; reads 0 with the DisplayPort computer on USB-B. Whether the monitor takes it from the computer it isn't showing: not tested yet |
+| `E0 69` | KVM switch | write 1 = switch to USB-C, 0 = USB-B | confirmed by writing 1 from the USB-B (DisplayPort) computer: screen, keyboard and mouse moved to the USB-C computer. **Reads 0 whichever port is active**, so it can't tell the current port. **Ignored when sent by the computer the monitor isn't showing**, like input changes |
 | `E0 73`–`7E` | 6 axis Color: saturation, hue for R, G, B, then (presumably) C, M, Y | 0–100 as in the menu | **saturation reads back doubled** (menu 50 reads 100, menu 100 reads 200, although the reported maximum is 100) but is **written in menu units** |
 
 ## Standard MCCS codes
@@ -134,9 +134,22 @@ Display Mode 1:1 is greyed out in the menu when the input is already at the nati
 ## When a shared monitor comes back without a picture
 
 With the FI32U connected to two computers, switching it to the other one and back can leave the
-first with "DisplayPort: no signal" even though the computer still shows the monitor as connected
-and active (seen with an NVIDIA card on GNOME/Wayland). Power-cycling the monitor didn't help;
-turning the display output off and on from the computer did, which retrains the DisplayPort link:
+first with "DisplayPort: no signal" although that computer still shows the monitor as connected
+and active (seen with an NVIDIA card on GNOME/Wayland). What was learned:
+
+- Power-cycling the monitor didn't help. **Turning the computer's display output off and on once,
+  after the monitor is back on DisplayPort,** did: it retrains the DisplayPort link.
+- Doing that **periodically while the monitor shows the other computer** doesn't help, and makes
+  things worse: with the monitor's **Input Auto Switch** on, a switch back that finds no signal
+  jumps straight back to the other computer; and a monitor left without a signal for a few
+  seconds goes to **standby** (VCP `0xD6` reads `02`; writing `01` wakes it).
+- While the monitor shows "no signal" on DisplayPort, VCP `0x60` may still report the other input,
+  so the input can't be used to detect the switch back.
+- Choosing **Display → Input → DisplayPort** in the monitor's menu (rather than its KVM switch)
+  brought the picture back by itself in one test.
+
+Pantalla's **Bring the picture back** (Input page, tray menu, or `pantalla --wake` bound to a
+keyboard shortcut) does the off/on once. By hand on GNOME:
 
 ```bash
 busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig \
@@ -145,9 +158,6 @@ sleep 3
 busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig \
     org.gnome.Mutter.DisplayConfig PowerSaveMode i 0
 ```
-
-(Run it over SSH or from another screen, or blind: it only blanks and wakes the display.) Locking
-the screen and waking it, or letting it blank for inactivity, should do the same.
 
 ## How to check your own monitor
 

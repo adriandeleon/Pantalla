@@ -100,7 +100,6 @@ public final class App extends Application {
     /** Last known brightness and picture mode, for the tray menu (-1 = unknown). */
     private int trayBrightness = -1;
     private int trayPictureMode = -1;
-    private int trayKvm = -1;
     private boolean pollSupported = true;
     /**
      * Two-byte manufacturer codes the selected monitor has answered, and ones it hasn't.
@@ -113,7 +112,28 @@ public final class App extends Application {
     private long lastPollNanos;
 
     public static void main(String[] args) {
+        if (java.util.Arrays.asList(args).contains(WAKE_ARG)) {
+            System.exit(wakeFromCommandLine());
+        }
         launch(args);
+    }
+
+    /** {@code pantalla --wake}: bring the picture back without opening a window (for a keyboard shortcut). */
+    static final String WAKE_ARG = "--wake";
+
+    private static int wakeFromCommandLine() {
+        var method = pantalla.os.DisplayWake.here();
+        if (method.isEmpty()) {
+            System.err.println("pantalla --wake: not supported on this desktop");
+            return 2;
+        }
+        try {
+            pantalla.os.DisplayWake.cycle(method.get(), WAKE_OFF_MILLIS);
+            return 0;
+        } catch (IOException | InterruptedException e) {
+            System.err.println("pantalla --wake: " + e.getMessage());
+            return 1;
+        }
     }
 
     @Override
@@ -190,10 +210,7 @@ public final class App extends Application {
                         hint("Switching away from this computer's input blanks this screen. The monitor only "
                                 + "takes input changes from the computer it's showing, so switch back with its "
                                 + "buttons or from the other computer.")),
-                vendorCard("KVM switch", GIGABYTE,
-                        choice("Use", Vcp.GB_KVM, Vcp.GB_KVM_PORTS, true),
-                        hint("Moves the screen, keyboard and mouse to the computer on the other USB port, as "
-                                + "set in the monitor's KVM Wizard.")),
+                kvmCard(),
                 sharedCard()));
         pageMap.put("Audio", page(
                 card("Audio",
@@ -224,11 +241,6 @@ public final class App extends Application {
         stage.setScene(scene);
         stage.setMinWidth(640);
         stage.setMinHeight(420);
-        stage.focusedProperty().addListener((obs, was, focused) -> {
-            if (focused) {
-                learnHomeInput();
-            }
-        });
         stage.setOnCloseRequest(e -> {
             if (!quitting && closeHidesWindow()) {
                 e.consume();
@@ -369,8 +381,11 @@ public final class App extends Application {
             }
             if (vendorAnswered.contains(Vcp.GB_KVM)) {
                 items.add(pantalla.tray.TrayMenu.Item.submenu("KVM switch", Vcp.GB_KVM_PORTS.stream()
-                        .map(o -> pantalla.tray.TrayMenu.Item.radio("kvm:" + o.value(), o.label(), o.value() == trayKvm))
+                        .map(o -> pantalla.tray.TrayMenu.Item.action("kvm:" + o.value(), "Switch to " + o.label(), true))
                         .toList()));
+            }
+            if (wake.isPresent()) {
+                items.add(pantalla.tray.TrayMenu.Item.action("wake", "Bring the picture back", true));
             }
             items.add(pantalla.tray.TrayMenu.Item.action("undo", "Back to when Pantalla opened",
                     sessionStart.containsKey(m.name())));
@@ -405,16 +420,11 @@ public final class App extends Application {
                 Thread.sleep(500);
                 return null;
             }, ignored -> readAll(m, "Switched picture mode from the tray"));
-        } else if (id.startsWith("kvm:") && vendorAnswered.contains(Vcp.GB_KVM)) {
-            int port = Integer.parseInt(id.substring("kvm:".length()));
-            if (port != trayKvm && confirm("Switch the KVM to " + (port == 0 ? "USB-B" : "USB-C") + "?",
-                    "The screen, keyboard and mouse move to the computer on that port.", "Switch", true)) {
-                worker.write(m, Vcp.GB_KVM, port);
-                reread(m, Vcp.GB_KVM, Vcp.INPUT_SOURCE);
-            } else {
-                lastTrayMenu = null; // resend, so the panel's radio goes back
-                pushTray();
-            }
+        } else if (id.startsWith("kvm:")) {
+            showWindow(); // the confirmation needs the window
+            switchKvm(Integer.parseInt(id.substring("kvm:".length())));
+        } else if (id.equals("wake")) {
+            bringPictureBack();
         } else if (id.startsWith("profile:")) {
             applyProfile(id.substring("profile:".length()));
         } else if (id.equals("undo") && sessionStart.containsKey(m.name())) {
@@ -425,63 +435,28 @@ public final class App extends Application {
     // ---------------------------------------------------------- shared monitor
 
     private final java.util.Optional<pantalla.os.DisplayWake.Method> wake = pantalla.os.DisplayWake.here();
-    private final Label homeLabel = new Label();
-    /** When this computer's display was last cycled, so it happens at most every WAKE_INTERVAL. */
-    private volatile long lastWakeNanos;
-    private static final long WAKE_INTERVAL_NANOS = 10_000_000_000L;
+    /** How long the display stays off: what reliably retrained the FI32U's DisplayPort link. */
+    private static final long WAKE_OFF_MILLIS = 3000;
     private volatile boolean waking;
 
-    /** Remembers the input the monitor shows while Pantalla's window has focus: this computer's. */
-    private void learnHomeInput() {
-        DdcMonitor m = monitorBox.getValue();
-        if (m == null) {
-            return;
-        }
-        worker.submit(() -> {
-            try {
-                return m.get(Vcp.INPUT_SOURCE).option();
-            } catch (DdcException e) {
-                return -1;
-            }
-        }, input -> {
-            if (input >= 0 && input != settings.homeInput(m.name())) {
-                try {
-                    settings.setHomeInput(m.name(), input);
-                } catch (IOException e) {
-                    showError(e);
-                }
-            }
-            showHomeInput();
-        });
-    }
-
-    private void showHomeInput() {
-        DdcMonitor m = monitorBox.getValue();
-        int home = m == null ? -1 : settings.homeInput(m.name());
-        homeLabel.setText(home < 0 ? "Not known yet: click in this window once."
-                : Vcp.inputName(home));
-    }
-
     /**
-     * Part of every poll: when the monitor shows another input than this computer's, retrain this
-     * computer's display link every few seconds (invisible while the monitor shows the other
-     * computer), so switching back finds a picture instead of "no signal".
+     * Turns this computer's display output off and on once, which makes the graphics card retrain
+     * its DisplayPort link: for a shared monitor that came back from the other computer showing
+     * "no signal". Only when asked: cycling while the monitor shows the other computer doesn't
+     * help, and its "off" moments can send the monitor to standby or back to the other input.
      */
-    private void checkSharedInput(DdcMonitor m, int input) {
-        int home = settings.homeInput(m.name());
-        if (!settings.fixPicture() || wake.isEmpty() || home < 0 || input < 0 || input == home || waking
-                || System.nanoTime() - lastWakeNanos < WAKE_INTERVAL_NANOS) {
+    private void bringPictureBack() {
+        if (wake.isEmpty() || waking) {
             return;
         }
         waking = true;
-        lastWakeNanos = System.nanoTime();
+        status("Turning the display off and on to bring the picture back…");
         Thread t = new Thread(() -> {
             try {
-                if (!pantalla.os.DisplayWake.desktopBlanked(wake.get())) {
-                    pantalla.os.DisplayWake.cycle(wake.get(), 2000);
-                }
+                pantalla.os.DisplayWake.cycle(wake.get(), WAKE_OFF_MILLIS);
+                Platform.runLater(() -> status("Display turned back on"));
             } catch (IOException | InterruptedException e) {
-                // try again on a later poll
+                Platform.runLater(() -> showError(e));
             } finally {
                 waking = false;
             }
@@ -490,25 +465,82 @@ public final class App extends Application {
         t.start();
     }
 
-    private Node sharedCard() {
-        javafx.scene.control.CheckBox fix = new javafx.scene.control.CheckBox(
-                "Bring the picture back when the monitor switches back to this computer");
-        fix.setSelected(settings.fixPicture());
-        fix.setDisable(wake.isEmpty());
-        fix.selectedProperty().addListener((obs, old, on) -> {
-            try {
-                settings.setFixPicture(on);
-            } catch (IOException e) {
-                showError(e);
+    /** The command a keyboard shortcut should run: the installed launcher, or this java with --wake. */
+    private static String wakeCommand() {
+        String launcher = System.getProperty("jpackage.app-path");
+        if (launcher != null && !launcher.isBlank()) {
+            return "\"" + launcher + "\" " + WAKE_ARG;
+        }
+        String java = ProcessHandle.current().info().command().orElse("java");
+        String modulePath = System.getProperty("jdk.module.path", "target/classes:target/lib");
+        return "\"" + java + "\" -p \"" + modulePath + "\" -m pantalla/pantalla.App " + WAKE_ARG;
+    }
+
+    /**
+     * KVM switch buttons. Actions rather than a selection: on the FI32U the code reads 0 whichever
+     * port is active, and the monitor only takes the switch from the computer it's showing.
+     */
+    private Node kvmCard() {
+        HBox buttons = new HBox(8);
+        for (Vcp.Option port : Vcp.GB_KVM_PORTS) {
+            Button b = withIcon(new Button("Switch to " + port.label()), Material2MZ.SWAP_HORIZ);
+            b.setOnAction(e -> switchKvm(port.value()));
+            buttons.getChildren().add(b);
+        }
+        // greyed out until the monitor answers the KVM code
+        Feature f = new Feature(Vcp.GB_KVM, buttons) {
+            @Override
+            void show(VcpReply r) {
             }
+        };
+        features.add(f);
+        return vendorCard("KVM switch", GIGABYTE, buttons,
+                hint("Moves the screen, keyboard and mouse to the computer on that USB port, as set in the "
+                        + "monitor's KVM Wizard. To come back, use the monitor's buttons or the other computer: "
+                        + "the monitor only takes the switch from the computer it's showing."));
+    }
+
+    private void switchKvm(int port) {
+        DdcMonitor m = monitorBox.getValue();
+        String label = port == 0 ? "USB-B" : "USB-C";
+        if (m != null && vendorAnswered.contains(Vcp.GB_KVM) && confirm("Switch the KVM to " + label + "?",
+                "The screen, keyboard and mouse move to the computer on the monitor's " + label + " port. "
+                        + "Switch back with the monitor's buttons or from that computer.", "Switch", true)) {
+            worker.write(m, Vcp.GB_KVM, port);
+            status("Switched the KVM to " + label);
+        }
+    }
+
+    private Node sharedCard() {
+        Button now = withIcon(new Button("Bring the picture back"), Material2MZ.SETTINGS_BRIGHTNESS);
+        now.setDisable(wake.isEmpty());
+        now.setOnAction(e -> bringPictureBack());
+
+        TextField command = new TextField(wakeCommand());
+        command.setEditable(false);
+        command.getStyleClass().add(Styles.TEXT_SMALL);
+        HBox.setHgrow(command, Priority.ALWAYS);
+        Button copy = withIcon(new Button("Copy"), Material2AL.CONTENT_COPY);
+        copy.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(command.getText());
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+            status("Copied the command");
         });
-        homeLabel.getStyleClass().add("info-value");
-        showHomeInput();
-        String how = wake.map(w -> "While the monitor shows another computer, Pantalla briefly turns this "
-                + "computer's display output off and on every 10 seconds (" + w.name() + "), so the "
-                + "DisplayPort link is ready when you switch back.")
-                .orElse("Not available on this desktop.");
-        return card("Shared monitor", fix, row("This computer", homeLabel, null), hint(how));
+        HBox commandRow = new HBox(8, command, copy);
+        commandRow.setAlignment(Pos.CENTER_LEFT);
+
+        if (wake.isEmpty()) {
+            return card("Shared monitor", now, hint("Not available on this desktop (GNOME, KDE and X11 only)."));
+        }
+        return card("Shared monitor",
+                hint("With the monitor connected to two computers, switching back to this one can leave "
+                        + "\"no signal\" until the graphics card resyncs. This turns the display off for 3 seconds "
+                        + "and back on (" + wake.get().name() + "), which brings the picture back."),
+                now,
+                hint("The screen is black when you need this, so give it a keyboard shortcut: in your "
+                        + "desktop's keyboard settings, add a custom shortcut that runs:"),
+                commandRow);
     }
 
     // ---------------------------------------------------------------- startup
@@ -708,10 +740,6 @@ public final class App extends Application {
                 vendorMissing.clear();
                 refreshHistory();
                 readAll(m, null);
-                showHomeInput();
-                if (stage.isFocused()) {
-                    learnHomeInput();
-                }
                 if (!sessionStart.containsKey(m.name())) {
                     snapshot(m, "Opened the app", start -> {
                         sessionStart.put(m.name(), start);
@@ -1034,16 +1062,7 @@ public final class App extends Application {
             if (monitor == null) {
                 return;
             }
-            if (confirm && code == Vcp.GB_KVM && !confirm("Switch the KVM to " + option.label() + "?",
-                    "The screen, keyboard and mouse move to the computer on the monitor's " + option.label()
-                            + " port. Switch back with the monitor's buttons or from that computer.",
-                    "Switch", true)) {
-                f.updating = true;
-                group.selectToggle(old);
-                f.updating = false;
-                return;
-            }
-            if (confirm && code != Vcp.GB_KVM && !confirm("Switch to " + option.label() + "?",
+            if (confirm && !confirm("Switch to " + option.label() + "?",
                     "If this computer isn't connected to " + option.label() + ", this screen goes dark. "
                             + "The monitor only takes input changes from the computer it's showing, so switch "
                             + "back with its buttons or from the other computer.",
@@ -1550,9 +1569,6 @@ public final class App extends Application {
                 } else if (f.code == Vcp.GB_PICTURE_MODE) {
                     trayPictureMode = r.option();
                     pushTray();
-                } else if (f.code == Vcp.GB_KVM) {
-                    trayKvm = r.option();
-                    pushTray();
                 }
             } else {
                 if (DdcPacket.isVendor(f.code) && result instanceof DdcException.Unsupported) {
@@ -1573,15 +1589,6 @@ public final class App extends Application {
         boolean dragging = sliders.stream().anyMatch(Slider::isValueChanging);
         if (m == null || dragging || !worker.idle()) {
             return;
-        }
-        if (settings.fixPicture() && wake.isPresent() && settings.homeInput(m.name()) >= 0) {
-            worker.submit(() -> {
-                try {
-                    return m.get(Vcp.INPUT_SOURCE).option();
-                } catch (DdcException e) {
-                    return -1;
-                }
-            }, input -> checkSharedInput(m, input));
         }
         if (!pollSupported) {
             return;

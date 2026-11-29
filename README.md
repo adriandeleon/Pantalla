@@ -31,7 +31,8 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
 - **Game Assist:** crosshair, refresh-rate overlay, gaming timer, gaming counter
 - **Color:** color temperature with user R/G/B levels, gamma, color vibrance, Advance Contrast, 6 axis
   color
-- **KVM switch:** move the screen, keyboard and mouse to the computer on the other USB port
+- **KVM switch:** move the screen, keyboard and mouse to the computer on the other USB port (the
+  monitor only accepts it from the computer it's showing, so switch back with its buttons)
 
 ![Pantalla's Color page](docs/screenshot-color.png)
 
@@ -44,8 +45,9 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
   a factory reset and before a restore, so you can experiment freely and go back. "Back to when the
   app opened" undoes everything from this session; any snapshot can be restored or saved by hand.
 - **Shared monitor:** with the monitor connected to two computers, switching back to this one can
-  leave "no signal" until the graphics card retrains its DisplayPort link; Pantalla does that for you
-  while the monitor shows the other computer (GNOME, KDE, X11)
+  leave "no signal" until the graphics card resyncs. **Bring the picture back** fixes it (Input page,
+  tray menu, or `pantalla --wake` on a keyboard shortcut, since the screen is black when you need it;
+  GNOME, KDE, X11)
 - **Tray icon:** brightness presets, picture mode, KVM switch, profiles and "Back to when Pantalla opened" from
   the system tray / menu bar; closing the window keeps Pantalla running there (both optional, under
   System). Linux uses the StatusNotifierItem D-Bus protocol (KDE, and GNOME with the
