@@ -37,6 +37,11 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
 - **History:** your settings are snapshotted when the app opens, before a profile is applied, before
   a factory reset and before a restore, so you can experiment freely and go back. "Back to when the
   app opened" undoes everything from this session; any snapshot can be restored or saved by hand.
+- **Tray icon:** brightness presets, picture mode, profiles and "Back to when Pantalla opened" from
+  the system tray / menu bar; closing the window keeps Pantalla running there (both optional, under
+  System). Linux uses the StatusNotifierItem D-Bus protocol (KDE, and GNOME with the
+  [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)); Windows
+  and macOS use the standard Java tray.
 
 Profiles (`profiles.properties`) and history (`history.tsv`, newest 100 snapshots) are stored in
 `~/.config/pantalla/` (Linux), `~/Library/Application Support/pantalla/` (macOS) or

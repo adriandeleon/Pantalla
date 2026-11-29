@@ -16,6 +16,11 @@
         <maven.compiler.release>25</maven.compiler.release>
         <javafx.version>27.0.1</javafx.version>
         <atlantafx.version>3.0.0</atlantafx.version>
+        <!-- Linux tray icon: StatusNotifierItem over D-Bus (the AWT tray doesn't work on GNOME or
+             Wayland). Pure Java: the transport uses the JDK's Unix-domain sockets. dbus-java logs
+             through slf4j, routed into java.util.logging. -->
+        <dbus.version>5.2.2</dbus.version>
+        <slf4j.version>2.0.20</slf4j.version>
         <main.module>pantalla</main.module>
         <main.class>pantalla.App</main.class>
     </properties>
@@ -30,6 +35,21 @@
             <groupId>io.github.mkpaz</groupId>
             <artifactId>atlantafx-base</artifactId>
             <version>${atlantafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.hypfvieh</groupId>
+            <artifactId>dbus-java-core</artifactId>
+            <version>${dbus.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.hypfvieh</groupId>
+            <artifactId>dbus-java-transport-native-unixsocket</artifactId>
+            <version>${dbus.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+            <version>${slf4j.version}</version>
         </dependency>
     </dependencies>
 

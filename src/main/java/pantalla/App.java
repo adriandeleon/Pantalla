@@ -69,6 +69,14 @@ public final class App extends Application {
     private final Button refreshButton = new Button("Refresh");
     private final ListView<String> profileList = new ListView<>();
     private final History history = new History();
+    private final Settings settings = new Settings();
+    private pantalla.tray.PantallaTray tray;
+    /** Bumped on every tray start/stop, so an init that finishes late can tell it's stale. */
+    private int trayGeneration;
+    private pantalla.tray.TrayMenu lastTrayMenu;
+    private String lastTrayTooltip;
+    private boolean quitting;
+    private final Label trayStatus = hint("");
     private final ListView<History.Snapshot> historyList = new ListView<>();
     /** The snapshot taken when each monitor was first read in this run, by monitor name. */
     private final Map<String, History.Snapshot> sessionStart = new java.util.HashMap<>();
@@ -81,6 +89,9 @@ public final class App extends Application {
     private Stage stage;
     private boolean dark;
     private int kelvinPerStep = 100;
+    /** Last known brightness and picture mode, for the tray menu (-1 = unknown). */
+    private int trayBrightness = -1;
+    private int trayPictureMode = -1;
     private boolean pollSupported = true;
     /**
      * Two-byte manufacturer codes the selected monitor has answered, and ones it hasn't.
@@ -166,7 +177,7 @@ public final class App extends Application {
                         level("Volume", Vcp.VOLUME))));
         pageMap.put("Profiles", page(profilesCard()));
         pageMap.put("History", page(historyCard()));
-        pageMap.put("System", page(infoCard(), resetCard(), card("Power", powerRow())));
+        pageMap.put("System", page(infoCard(), trayCard(), resetCard(), card("Power", powerRow())));
         pageMap.put("About", page(aboutCard(), textCard("Credits", "NOTICE"), textCard("License", "LICENSE")));
 
         pages = new StackPane(pageMap.values().toArray(Node[]::new));
@@ -190,7 +201,16 @@ public final class App extends Application {
         stage.setScene(scene);
         stage.setMinWidth(640);
         stage.setMinHeight(420);
+        stage.setOnCloseRequest(e -> {
+            if (!quitting && closeHidesWindow()) {
+                e.consume();
+                stage.hide();
+            }
+        });
         stage.show();
+        if (settings.tray()) {
+            startTray();
+        }
 
         Timeline poll = new Timeline(new KeyFrame(POLL_INTERVAL, e -> pollForChanges()));
         poll.setCycleCount(Timeline.INDEFINITE);
@@ -206,7 +226,177 @@ public final class App extends Application {
 
     @Override
     public void stop() {
+        if (tray != null) {
+            tray.dispose();
+        }
         worker.shutdown(() -> monitors.forEach(DdcMonitor::close));
+        // The D-Bus and AWT tray threads aren't daemons; don't let them keep the JVM alive.
+        new Thread(() -> {
+            try {
+                Thread.sleep(500); // let the DDC thread close the monitors
+            } catch (InterruptedException ignored) {
+                // exit anyway
+            }
+            System.exit(0);
+        }, "exit").start();
+    }
+
+    // ------------------------------------------------------------------- tray
+
+    private boolean closeHidesWindow() {
+        return tray != null && settings.closeToTray();
+    }
+
+    /** Creating a tray can block (D-Bus, AWT), so it happens on its own thread. */
+    private void startTray() {
+        int generation = ++trayGeneration;
+        trayStatus.setText("Starting the tray icon…");
+        Thread t = new Thread(() -> {
+            var created = pantalla.tray.Trays.create(
+                    () -> Platform.runLater(this::showWindow),
+                    () -> Platform.runLater(this::quit),
+                    id -> Platform.runLater(() -> onTrayAction(id)));
+            Platform.runLater(() -> {
+                if (generation != trayGeneration) {
+                    created.ifPresent(pantalla.tray.PantallaTray::dispose); // turned off meanwhile
+                    return;
+                }
+                tray = created.orElse(null);
+                lastTrayMenu = null;
+                lastTrayTooltip = null;
+                trayStatus.setText(tray != null ? "" : "This desktop has no tray. On GNOME, install the "
+                        + "AppIndicator extension; until then closing the window quits Pantalla.");
+                updateImplicitExit();
+                pushTray();
+            });
+        }, "tray-init");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void stopTray() {
+        trayGeneration++;
+        if (tray != null) {
+            tray.dispose();
+            tray = null;
+        }
+        trayStatus.setText("");
+        updateImplicitExit();
+        showWindow(); // never leave a hidden window with no icon to bring it back
+    }
+
+    /** Hiding the window must not end the app while the tray can bring it back. */
+    private void updateImplicitExit() {
+        Platform.setImplicitExit(!closeHidesWindow());
+    }
+
+    private void showWindow() {
+        stage.show();
+        stage.setIconified(false);
+        stage.toFront();
+    }
+
+    private void quit() {
+        quitting = true;
+        Platform.exit();
+    }
+
+    /** Sends the tray the current status line and menu, if either changed. */
+    private void pushTray() {
+        if (tray == null) {
+            return;
+        }
+        DdcMonitor m = monitorBox.getValue();
+        String tooltip = m == null ? "Pantalla" : m.name() + (trayBrightness >= 0 ? " · brightness " + trayBrightness : "");
+        java.util.List<pantalla.tray.TrayMenu.Item> items = new ArrayList<>();
+        items.add(pantalla.tray.TrayMenu.Item.action(pantalla.tray.TrayMenu.OPEN, "Open Pantalla", true));
+        if (m != null) {
+            items.add(pantalla.tray.TrayMenu.Item.separator());
+            List<pantalla.tray.TrayMenu.Item> levels = new ArrayList<>();
+            for (int level : new int[] {10, 25, 50, 75, 100}) {
+                levels.add(pantalla.tray.TrayMenu.Item.radio("brightness:" + level, level + "%", level == trayBrightness));
+            }
+            items.add(pantalla.tray.TrayMenu.Item.submenu("Brightness", levels));
+            if (vendorAnswered.contains(Vcp.GB_PICTURE_MODE)) {
+                items.add(pantalla.tray.TrayMenu.Item.submenu("Picture mode", Vcp.GB_PICTURE_MODES.stream()
+                        .map(o -> pantalla.tray.TrayMenu.Item.radio("mode:" + o.value(), o.label(), o.value() == trayPictureMode))
+                        .toList()));
+            }
+            if (!profiles.names().isEmpty()) {
+                items.add(pantalla.tray.TrayMenu.Item.submenu("Apply profile", profiles.names().stream()
+                        .map(n -> pantalla.tray.TrayMenu.Item.action("profile:" + n, n, true))
+                        .toList()));
+            }
+            items.add(pantalla.tray.TrayMenu.Item.action("undo", "Back to when Pantalla opened",
+                    sessionStart.containsKey(m.name())));
+        }
+        items.add(pantalla.tray.TrayMenu.Item.separator());
+        items.add(pantalla.tray.TrayMenu.Item.action(pantalla.tray.TrayMenu.QUIT, "Quit", true));
+        pantalla.tray.TrayMenu menu = new pantalla.tray.TrayMenu(items);
+        if (!tooltip.equals(lastTrayTooltip)) {
+            tray.update(tooltip);
+            lastTrayTooltip = tooltip;
+        }
+        if (!menu.equals(lastTrayMenu)) {
+            tray.setMenu(menu);
+            lastTrayMenu = menu;
+        }
+    }
+
+    private void onTrayAction(String id) {
+        DdcMonitor m = monitorBox.getValue();
+        if (m == null) {
+            return;
+        }
+        if (id.startsWith("brightness:")) {
+            int level = Integer.parseInt(id.substring("brightness:".length()));
+            worker.write(m, Vcp.BRIGHTNESS, level);
+            reread(m, Vcp.BRIGHTNESS);
+            status("Set brightness to " + level);
+        } else if (id.startsWith("mode:") && vendorAnswered.contains(Vcp.GB_PICTURE_MODE)) {
+            int mode = Integer.parseInt(id.substring("mode:".length()));
+            worker.write(m, Vcp.GB_PICTURE_MODE, mode);
+            worker.submit(() -> {
+                Thread.sleep(500);
+                return null;
+            }, ignored -> readAll(m, "Switched picture mode from the tray"));
+        } else if (id.startsWith("profile:")) {
+            applyProfile(id.substring("profile:".length()));
+        } else if (id.equals("undo") && sessionStart.containsKey(m.name())) {
+            restore(m, sessionStart.get(m.name()));
+        }
+    }
+
+    private Node trayCard() {
+        javafx.scene.control.CheckBox show = new javafx.scene.control.CheckBox("Show an icon in the system tray");
+        show.setSelected(settings.tray());
+        javafx.scene.control.CheckBox close = new javafx.scene.control.CheckBox(
+                "Closing the window keeps Pantalla running in the tray");
+        close.setSelected(settings.closeToTray());
+        close.disableProperty().bind(show.selectedProperty().not());
+        show.selectedProperty().addListener((obs, old, on) -> {
+            try {
+                settings.setTray(on);
+            } catch (IOException e) {
+                showError(e);
+            }
+            if (on) {
+                startTray();
+            } else {
+                stopTray();
+            }
+        });
+        close.selectedProperty().addListener((obs, old, on) -> {
+            try {
+                settings.setCloseToTray(on);
+            } catch (IOException e) {
+                showError(e);
+            }
+            updateImplicitExit();
+        });
+        return card("Tray", show, close, trayStatus,
+                hint("The tray menu sets brightness and picture mode, applies profiles and undoes changes "
+                        + "without opening the window."));
     }
 
     // ---------------------------------------------------------------- layout
@@ -225,7 +415,10 @@ public final class App extends Application {
                 refreshHistory();
                 readAll(m, null);
                 if (!sessionStart.containsKey(m.name())) {
-                    snapshot(m, "Opened the app", start -> sessionStart.put(m.name(), start));
+                    snapshot(m, "Opened the app", start -> {
+                        sessionStart.put(m.name(), start);
+                        pushTray();
+                    });
                 }
             }
         });
@@ -415,6 +608,10 @@ public final class App extends Application {
             value.setText(Integer.toString(n));
             if (!f.updating && monitorBox.getValue() != null) {
                 worker.write(monitorBox.getValue(), code, n);
+                if (code == Vcp.BRIGHTNESS && !slider.isValueChanging()) {
+                    trayBrightness = n;
+                    pushTray();
+                }
             }
         });
         features.add(f);
@@ -694,6 +891,7 @@ public final class App extends Application {
     }
 
     private void refreshProfiles() {
+        pushTray();
         String selected = profileList.getSelectionModel().getSelectedItem();
         profileList.getItems().setAll(profiles.names());
         if (selected != null) {
@@ -946,6 +1144,12 @@ public final class App extends Application {
                 f.show(r);
                 if (f.code == Vcp.GB_AIM_STABILIZER) {
                     showBrightnessLock(r.option() == 1);
+                } else if (f.code == Vcp.BRIGHTNESS) {
+                    trayBrightness = r.current();
+                    pushTray();
+                } else if (f.code == Vcp.GB_PICTURE_MODE) {
+                    trayPictureMode = r.option();
+                    pushTray();
                 }
             } else {
                 if (DdcPacket.isVendor(f.code) && result instanceof DdcException.Unsupported) {

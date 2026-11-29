@@ -54,6 +54,9 @@ Third-party software
 
   - OpenJFX (JavaFX): GPL v2 with the Classpath Exception. https://openjfx.io
   - AtlantaFX (mkpaz and contributors): MIT License. https://github.com/mkpaz/atlantafx
+  - dbus-java (hypfvieh and contributors): MIT License. https://github.com/hypfvieh/dbus-java
+  - SLF4J: MIT License. https://www.slf4j.org
+  - The tray package is adapted from the author's own Nux and Torrenta apps.
   - The installers and portable zips bundle a Java runtime built from OpenJDK: GPL v2 with the
     Classpath Exception; its legal notices are included in the runtime's legal/ folder.
     https://openjdk.org
