@@ -143,45 +143,33 @@ pantalla/ddc/Vcp.java          MCCS feature codes and option values
 pantalla/ddc/linux/            /dev/i2c via libc open/ioctl/read/write
 pantalla/ddc/windows/          dxva2.dll
 pantalla/ddc/mac/              IOKit IOAVService
+pantalla/History.java          settings snapshots (undo)
+pantalla/Profiles.java         named settings
+pantalla/tray/                 tray icon: D-Bus StatusNotifierItem (Linux), AWT (Windows, macOS)
+pantalla/os/                   start at login
+docs/fi32u-ddc-codes.md        the FI32U's DDC/CI codes, standard and Gigabyte
+tools/ddc-decode/              Python scripts for reading, diffing and writing DDC/CI codes
+packaging/                     icons and the Linux desktop entry
+scripts/                       packaging, desktop entry, the `mon` ddcutil shortcut
 ```
 
 ## Notes on the AORUS FI32U
 
-- It reports RGB gains of ~120 with a maximum of 100, so the real range is probably 0–255. The
-  slider widens to 255 when the current value is above the reported maximum.
-- It ignores writes to color temperature (`0x0C`) and scaling (`0x86`), so the app shows those
-  read-only. Color temperature changes through the presets.
-- Its own writes and button presses both raise the `0x02` "changed" flag; the app treats a raised
+**[docs/fi32u-ddc-codes.md](docs/fi32u-ddc-codes.md)** documents every code found on this monitor:
+the standard MCCS codes and their quirks, all the Gigabyte manufacturer codes (confirmed and still
+unknown) and how they were decoded. `tools/ddc-decode/` has the scripts, so you can check your own
+Gigabyte monitor and contribute what you find.
+
+In short:
+
+- Gaming and color features live behind VCP `0xE0` plus a sub-code byte (`0xE002` is Black
+  Equalizer), sent over the video cable like any other DDC/CI request. ddcutil and Windows' dxva2
+  only send one-byte codes, so they can't reach them.
+- Each picture mode keeps its own settings, so Pantalla re-reads everything after a mode change.
+- Color temperature (`0x0C`) is read-only; it follows the preset. Display scaling (`0x86`) is the
+  menu's Display Mode and takes `02` Full and `05` Aspect.
+- Its own writes and button presses both raise the `0x02` "changed" flag; Pantalla treats a raised
   flag as its own if it wrote anything since the previous check.
-- Gaming features live behind VCP `0xE0` plus a **sub-code byte**: ordinary Get/Set VCP frames
-  with one extra code byte (`51 84 01 E0 02 chk` to read Black Equalizer). ddcutil only sends
-  one-byte codes, so it can't reach them. The app writes these codes as 16-bit numbers
-  (`0xE002`). Gigabyte's OSD Sidekick sends the same frames over the monitor's USB HID device
-  (`0bda:1100`); here they go over the video cable like any other DDC/CI request. Decoded by
-  changing each setting in the monitor's menu and diffing all 256 sub-codes:
-
-  | Code | Setting | Values |
-  |---|---|---|
-  | `E0 02` | Black Equalizer | 0–20 (default 10) |
-  | `E0 09` | Overdrive | 0 Off, 1 Smart OD, 2 Picture Quality, 3 Balance, 4 Speed |
-  | `E0 0A` | Aim Stabilizer | 0 off, 1 on |
-  | `E0 0B` | Low Blue Light | 0–10 |
-  | `E0 0D` | Super Resolution | 0 off, 1–4 |
-  | `E0 2C` | Picture mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7–9 Custom 1–3 |
-  | `E0 03` | Color Temp. | 1 Normal, 2 Warm (confirmed); 0 Cool, 3 User Define (from gbmonctl) |
-  | `E0 04`–`06` | User Define R/G/B levels | 0–100 |
-  | `E0 07` | Gamma | 0 Off, 1 = 1.8 (confirmed); 2–5 presumably 2.0–2.6 |
-  | `E0 08` | Color Vibrance | 0–20 (default 10) |
-  | `E0 37` | Game Assist crosshair | 0 off, 1–4 styles |
-  | `E0 73`–`7E` | 6 axis Color | saturation, hue for R, G, B, C, M, Y; 0–100 as in the menu; saturation is written in menu units but **read back doubled** (menu 50 reads 100) |
-
-  Each picture mode keeps its own brightness, color and gaming values, so the app re-reads
-  everything after switching modes. A sub-code the monitor doesn't know is answered with a copy
-  of its previous reply, which is how unsupported codes are detected. Vendor codes are only
-  written to a monitor that answered them. Windows can't send them: dxva2 only takes one-byte
-  codes.
-- Its capability string lists VGA/DVI inputs it doesn't have. HDMI 2 (`0x12`) and USB-C (`0x1B`)
-  are standard / common values that haven't been confirmed on this monitor yet.
 
 ## Credits
 
