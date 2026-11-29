@@ -115,8 +115,22 @@ public final class App extends Application {
         if (java.util.Arrays.asList(args).contains(WAKE_ARG)) {
             System.exit(wakeFromCommandLine());
         }
+        // One Pantalla per config folder: two would fight over the monitor's DDC/CI bus. A second
+        // launch asks the running one to show its window, and exits.
+        try {
+            var outcome = pantalla.os.SingleInstance.claim(Profiles.configDir(), List.of(), java.nio.file.Path.of("").toAbsolutePath());
+            if (outcome instanceof pantalla.os.SingleInstance.Outcome.HandedOff) {
+                System.exit(0);
+            }
+            instance = ((pantalla.os.SingleInstance.Outcome.Primary) outcome).instance();
+        } catch (IOException e) {
+            System.err.println("pantalla: couldn't check for a running copy (" + e.getMessage() + "); starting anyway");
+        }
         launch(args);
     }
+
+    /** This process's claim on the config folder; null if it couldn't be made. */
+    private static pantalla.os.SingleInstance instance;
 
     /** {@code pantalla --wake}: bring the picture back without opening a window (for a keyboard shortcut). */
     static final String WAKE_ARG = "--wake";
@@ -249,6 +263,13 @@ public final class App extends Application {
             startTray();
         }
         refreshAutostart();
+        if (instance != null) {
+            // another launch of Pantalla: bring this window up instead
+            instance.deliverTo(inputs -> Platform.runLater(() -> {
+                showWindow();
+                status("Pantalla is already running");
+            }));
+        }
 
         Timeline poll = new Timeline(new KeyFrame(POLL_INTERVAL, e -> pollForChanges()));
         poll.setCycleCount(Timeline.INDEFINITE);
@@ -266,6 +287,9 @@ public final class App extends Application {
     public void stop() {
         if (tray != null) {
             tray.dispose();
+        }
+        if (instance != null) {
+            instance.close();
         }
         worker.shutdown(() -> monitors.forEach(DdcMonitor::close));
         // The D-Bus and AWT tray threads aren't daemons; don't let them keep the JVM alive.

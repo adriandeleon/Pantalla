@@ -43,3 +43,5 @@ files:
     - pattern: 'artifacts/**/pantalla-*.dmg'
     - pattern: 'artifacts/**/pantalla-*.msi'
     - pattern: 'artifacts/**/pantalla-*.zip'
+    # detached OpenPGP signatures (.asc) for every file above, and the public key they verify with
+    - pattern: 'artifacts/**/pantalla-*.asc'

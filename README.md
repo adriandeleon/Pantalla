@@ -77,7 +77,9 @@ through; USB-C / Thunderbolt / DisplayPort connections do.
 
 [Releases](https://github.com/adriandeleon/Pantalla/releases) have installers that bundle their own
 Java runtime: `.deb` and `.rpm` for Linux, `.msi` for Windows, `.dmg` for macOS (Apple Silicon), and
-a portable `.zip` for each.
+a portable `.zip` for each. Every file is signed with the release key
+([`packaging/linux/signing-key.asc`](packaging/linux/signing-key.asc)); the macOS app is Developer ID
+signed and notarized by Apple. How to verify: [docs/release.md](docs/release.md#verifying-a-download).
 
 ## Requirements
 
@@ -138,8 +140,8 @@ GitHub Actions:
 - **CI** (`.github/workflows/ci.yml`) builds on Linux, Windows and macOS for every push and pull request.
 - **Release** (`.github/workflows/release.yml`) runs `scripts/package.sh` on all three, then
   [JReleaser](https://jreleaser.org) (`jreleaser.yml`) publishes a GitHub release with every file,
-  checksums and a changelog. To release, set the version in `pom.xml`, commit, and push a matching
-  tag: `git tag v0.2.0 && git push origin v0.2.0`. Running the workflow by hand does a dry run.
+  checksums and a changelog, after signing every file. Details, secrets and how to release:
+  [docs/release.md](docs/release.md). Running the workflow by hand does a dry run.
 
 ## Layout
 

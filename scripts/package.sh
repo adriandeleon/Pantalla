@@ -90,8 +90,8 @@ case $OS in
         fi
         ;;
     macos)
-        installer dmg --mac-package-identifier io.github.adriandeleon.pantalla --mac-package-name "$NAME"
-        mv "$WORK"/out/*.dmg "dist/pantalla-$VERSION-$OS-$ARCH.dmg"
+        # Built from a signed app image (see the zip below): jpackage keeps an image's signature
+        # only when the image is marked signed, which sign-mac-app.sh does.
         ;;
     windows)
         # Fixed upgrade code: a newer MSI replaces an installed older one.
@@ -101,9 +101,32 @@ case $OS in
         ;;
 esac
 
-# Portable zip: the self-contained app folder (bundled Java runtime, no installer).
+# The self-contained app folder (bundled Java runtime): the portable zip, and on macOS also what the
+# dmg wraps.
+echo "  app image"
+if [[ $OS == macos ]]; then
+    jpackage --type app-image "${COMMON[@]}" --mac-package-identifier io.github.adriandeleon.pantalla \
+        --mac-package-name "$NAME"
+    # Developer ID signing when PANTALLA_MAC_SIGN_IDENTITY is set (release.yml); a no-op otherwise.
+    scripts/sign-mac-app.sh "$WORK/out/$NAME.app"
+    echo "  dmg"
+    mkdir -p "$WORK/dmg"
+    jpackage --type dmg --app-image "$WORK/out/$NAME.app" --name "$NAME" --app-version "$APP_VERSION" \
+        --dest "$WORK/dmg"
+    DMG="dist/pantalla-$VERSION-$OS-$ARCH.dmg"
+    mv "$WORK"/dmg/*.dmg "$DMG"
+    if [[ -n ${PANTALLA_MAC_SIGN_IDENTITY:-} ]]; then
+        sign=(codesign --force --timestamp --sign "$PANTALLA_MAC_SIGN_IDENTITY")
+        [[ -n ${PANTALLA_MAC_KEYCHAIN:-} ]] && sign+=(--keychain "$PANTALLA_MAC_KEYCHAIN")
+        "${sign[@]}" "$DMG"
+        codesign --verify --verbose=2 "$DMG"
+    fi
+else
+    jpackage --type app-image "${COMMON[@]}"
+fi
+
+# Portable zip. On macOS, release.yml rebuilds it after notarization with the app's ticket stapled.
 echo "  zip"
-jpackage --type app-image "${COMMON[@]}"
 ZIP="$PWD/dist/pantalla-$VERSION-$OS-$ARCH.zip"
 case $OS in
     linux) (cd "$WORK/out" && zip -qry "$ZIP" "$NAME") ;;
