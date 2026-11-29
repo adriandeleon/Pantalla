@@ -820,7 +820,8 @@ public final class App extends Application {
             }
             if (confirm && !confirm("Switch to " + option.label() + "?",
                     "If this computer isn't connected to " + option.label()
-                            + ", this screen goes dark. Use the monitor's buttons to switch back.")) {
+                            + ", this screen goes dark. Use the monitor's buttons to switch back.",
+                    "Switch input", true)) {
                 f.updating = true;
                 group.selectToggle(old);
                 f.updating = false;
@@ -967,6 +968,8 @@ public final class App extends Application {
         Button all = resetButton("Everything", Vcp.RESTORE_FACTORY,
                 "Restore all factory settings?",
                 "Every setting on the monitor is reset, including ones this app doesn't show.");
+        brightness.getStyleClass().add(Styles.DANGER);
+        color.getStyleClass().add(Styles.DANGER);
         all.getStyleClass().add(Styles.DANGER);
         FlowPane buttons = new FlowPane(8, 8, brightness, color, all);
         return card("Factory reset", buttons);
@@ -976,7 +979,8 @@ public final class App extends Application {
         Button b = withIcon(new Button(label), Material2MZ.SETTINGS_BACKUP_RESTORE);
         b.setOnAction(e -> {
             DdcMonitor m = monitorBox.getValue();
-            if (m == null || !confirm(question, detail)) {
+            if (m == null || !confirm(question, detail + " Your current settings are saved in History first.",
+                    "Reset", true)) {
                 return;
             }
             status("Resetting " + label.toLowerCase() + "…");
@@ -995,7 +999,7 @@ public final class App extends Application {
         off.setOnAction(e -> {
             DdcMonitor m = monitorBox.getValue();
             if (m != null && confirm("Put " + m.name() + " in standby?",
-                    "The screen turns off. Wake it with the monitor's power button.")) {
+                    "The screen turns off. Wake it with the monitor's power button.", "Standby", true)) {
                 worker.write(m, Vcp.POWER_MODE, Vcp.POWER_STANDBY);
             }
         });
@@ -1022,10 +1026,11 @@ public final class App extends Application {
         });
 
         Button delete = withIcon(new Button("Delete"), Material2AL.DELETE);
+        delete.getStyleClass().add(Styles.DANGER);
         delete.disableProperty().bind(profileList.getSelectionModel().selectedItemProperty().isNull());
         delete.setOnAction(e -> {
             String name = profileList.getSelectionModel().getSelectedItem();
-            if (name != null && confirm("Delete profile \"" + name + "\"?", "This can't be undone.")) {
+            if (name != null && confirm("Delete profile \"" + name + "\"?", "This can't be undone.", "Delete", true)) {
                 try {
                     profiles.remove(name);
                     refreshProfiles();
@@ -1070,7 +1075,8 @@ public final class App extends Application {
             return;
         }
         if (profiles.names().stream().anyMatch(name::equalsIgnoreCase)
-                && !confirm("Replace profile \"" + name + "\"?", "It will be overwritten with the current settings.")) {
+                && !confirm("Replace profile \"" + name + "\"?", "It will be overwritten with the current settings.",
+                        "Replace", false)) {
             return;
         }
         status("Reading current settings…");
@@ -1154,10 +1160,12 @@ public final class App extends Application {
         });
 
         Button delete = withIcon(new Button("Delete"), Material2AL.DELETE);
+        delete.getStyleClass().add(Styles.DANGER);
         delete.disableProperty().bind(historyList.getSelectionModel().selectedItemProperty().isNull());
         delete.setOnAction(e -> {
             History.Snapshot s = historyList.getSelectionModel().getSelectedItem();
-            if (s != null) {
+            if (s != null && confirm("Delete this snapshot?", s.label() + "\n\nYou won't be able to restore it.",
+                    "Delete", true)) {
                 try {
                     history.remove(s);
                     refreshHistory();
@@ -1369,11 +1377,27 @@ public final class App extends Application {
     }
 
     private boolean confirm(String header, String text) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, text, ButtonType.CANCEL, ButtonType.OK);
+        return confirm(header, text, "OK", false);
+    }
+
+    /**
+     * Asks before doing {@code action}. The confirm button is named after the action; for a
+     * {@code risky} one it's red and Enter picks Cancel, so a stray keypress can't trigger it.
+     */
+    private boolean confirm(String header, String text, String action, boolean risky) {
+        ButtonType go = new ButtonType(action, javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        Alert alert = new Alert(risky ? Alert.AlertType.WARNING : Alert.AlertType.CONFIRMATION, text,
+                ButtonType.CANCEL, go);
         alert.initOwner(stage);
         alert.setTitle("Pantalla");
         alert.setHeaderText(header);
-        return alert.showAndWait().filter(ButtonType.OK::equals).isPresent();
+        if (risky) {
+            Button goButton = (Button) alert.getDialogPane().lookupButton(go);
+            goButton.getStyleClass().add(Styles.DANGER);
+            goButton.setDefaultButton(false);
+            ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        }
+        return alert.showAndWait().filter(go::equals).isPresent();
     }
 
     private void status(String text) {
