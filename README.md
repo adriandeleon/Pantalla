@@ -129,7 +129,7 @@ pantalla/ddc/mac/              IOKit IOAVService
   | `E0 07` | Gamma | 0 Off, 1 = 1.8 (confirmed); 2–5 presumably 2.0–2.6 |
   | `E0 08` | Color Vibrance | 0–20 (default 10) |
   | `E0 37` | Game Assist crosshair | 0 off, 1–4 styles |
-  | `E0 73`–`7E` | 6 axis Color | saturation, hue for R, G, B, C, M, Y; saturation stored ×2 (menu 100 = 200), although the monitor reports max 100 |
+  | `E0 73`–`7E` | 6 axis Color | saturation, hue for R, G, B, C, M, Y; 0–100 as in the menu; saturation is written in menu units but **read back doubled** (menu 50 reads 100) |
 
   Each picture mode keeps its own brightness, color and gaming values, so the app re-reads
   everything after switching modes. A sub-code the monitor doesn't know is answered with a copy

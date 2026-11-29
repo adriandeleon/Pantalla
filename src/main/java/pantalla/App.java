@@ -128,7 +128,7 @@ public final class App extends Application {
         List<Node> axes = new ArrayList<>();
         for (int i = 0; i < Vcp.GB_SIX_AXIS_NAMES.size(); i++) {
             String color = Vcp.GB_SIX_AXIS_NAMES.get(i);
-            axes.add(level(color + " saturation", Vcp.GB_SIX_AXIS_FIRST + 2 * i, 100, 2));
+            axes.add(level(color + " saturation", Vcp.GB_SIX_AXIS_FIRST + 2 * i, 100));
             axes.add(level(color + " hue", Vcp.GB_SIX_AXIS_FIRST + 2 * i + 1));
         }
         axes.add(hint("Hue and saturation for each of six colors, as in the monitor's 6 axis Color menu "
@@ -358,15 +358,15 @@ public final class App extends Application {
     }
 
     private Node level(String name, int code) {
-        return level(name, code, 0, 1);
+        return level(name, code, 0);
     }
 
     /**
-     * A slider. {@code fixedMax} (when > 0) overrides the maximum the monitor reports, in
-     * displayed units; {@code scale} converts displayed units to the monitor's (the FI32U
-     * stores 6-axis saturation at twice the value its menu shows).
+     * A slider. {@code fixedMax} (when > 0) overrides the maximum the monitor reports. Values
+     * read back scaled (see {@link Vcp#readScale}) are shown and written in the menu's units.
      */
-    private Node level(String name, int code, int fixedMax, int scale) {
+    private Node level(String name, int code, int fixedMax) {
+        int scale = Vcp.readScale(code);
         Slider slider = new Slider(0, 100, 0);
         slider.setBlockIncrement(1);
         slider.setMaxWidth(Double.MAX_VALUE);
@@ -393,7 +393,7 @@ public final class App extends Application {
             int n = (int) Math.round(v.doubleValue());
             value.setText(Integer.toString(n));
             if (!f.updating && monitorBox.getValue() != null) {
-                worker.write(monitorBox.getValue(), code, n * scale);
+                worker.write(monitorBox.getValue(), code, n);
             }
         });
         features.add(f);
@@ -731,7 +731,8 @@ public final class App extends Application {
         for (int code : Profiles.CODES) {
             try {
                 VcpReply r = m.get(code);
-                values.put(code, code == Vcp.COLOR_PRESET ? r.option() : r.current());
+                // stored as the value a write takes, so profiles and snapshots restore as-is
+                values.put(code, code == Vcp.COLOR_PRESET ? r.option() : r.current() / Vcp.readScale(code));
             } catch (DdcException e) {
                 // not supported: leave it out
             }

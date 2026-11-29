@@ -133,11 +133,19 @@ public final class Vcp {
     public static final int GB_COLOR_VIBRANCE = 0xE008;    // 0–20, default 10
     public static final int GB_CROSSHAIR = 0xE037;         // 0 off, 1–4 styles
     /**
-     * 6 axis Color: saturation then hue for each color, from 0xE073 to 0xE07E. Hue is 0–100
-     * as in the menu; saturation is stored doubled (menu 0–100 = 0–200), although the monitor
-     * reports a maximum of 100 for it.
+     * 6 axis Color: saturation then hue for each color, from 0xE073 to 0xE07E, both 0–100 as in
+     * the menu. Saturation is written in menu units but read back doubled (menu 50 reads 100).
      */
     public static final int GB_SIX_AXIS_FIRST = 0xE073;
+    /**
+     * What a read of {@code code} must be divided by to get the value a write takes: 2 for the
+     * FI32U's 6 axis saturation, 1 for everything else.
+     */
+    public static int readScale(int code) {
+        int i = code - GB_SIX_AXIS_FIRST;
+        return i >= 0 && i < 12 && i % 2 == 0 ? 2 : 1;
+    }
+
     public static final List<String> GB_SIX_AXIS_NAMES = List.of("Red", "Green", "Blue", "Cyan", "Magenta", "Yellow");
 
     /** Normal (1) and Warm (2) confirmed on the FI32U; the rest follow gbmonctl's M32U notes. */
