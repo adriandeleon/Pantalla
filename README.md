@@ -2,7 +2,10 @@
 
 *Pantalla* (Spanish for "screen") is a small JavaFX + [AtlantaFX](https://github.com/mkpaz/atlantafx)
 desktop app that controls a monitor's settings over **DDC/CI**, the protocol monitors speak over the
-video cable:
+video cable.
+
+**Website: [adriandeleon.github.io/pantalla-website](https://adriandeleon.github.io/pantalla-website/)**:
+features, downloads and the [FI32U DDC/CI code reference](https://adriandeleon.github.io/pantalla-website/fi32u-codes/).
 
 ![Pantalla's Gaming page](docs/screenshot-gaming.png)
 
