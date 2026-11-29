@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Pantalla
+GenericName=Monitor Settings
+Comment=Control your monitor's settings over DDC/CI
+Exec=/opt/pantalla/bin/Pantalla
+Icon=/opt/pantalla/lib/Pantalla.png
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=monitor;display;brightness;contrast;ddc;screen;
+StartupNotify=true
+StartupWMClass=pantalla.App

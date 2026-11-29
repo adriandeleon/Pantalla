@@ -40,6 +40,25 @@
     -fx-font-weight: bold;
 }
 
+/* the typeable number beside a slider: looks like a label until hovered or focused */
+.text-field.slider-value {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 3 6;
+}
+
+.text-field.slider-value:hover {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 4;
+}
+
+.text-field.slider-value:focused {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
 /* "Gigabyte / AORUS only" tag on manufacturer-specific cards */
 .vendor-badge {
     -fx-font-size: 0.8em;
@@ -47,4 +66,33 @@
     -fx-background-color: -color-accent-subtle;
     -fx-text-fill: -color-accent-fg;
     -fx-background-radius: 10;
+}
+
+/* Icons */
+.nav .toggle-button .ikonli-font-icon {
+    -fx-icon-size: 18px;
+    -fx-icon-color: -color-fg-muted;
+}
+
+.nav .toggle-button:selected .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+}
+
+.card-icon {
+    -fx-icon-size: 20px;
+    -fx-icon-color: -color-accent-fg;
+}
+
+.slider-end-icon {
+    -fx-icon-size: 16px;
+    -fx-icon-color: -color-fg-muted;
+}
+
+.empty-icon {
+    -fx-icon-size: 40px;
+    -fx-icon-color: -color-fg-subtle;
+}
+
+.button .ikonli-font-icon {
+    -fx-icon-size: 16px;
 }

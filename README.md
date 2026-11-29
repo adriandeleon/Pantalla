@@ -33,6 +33,8 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
 
 ### App features (any monitor)
 
+- **Sliders you can type into:** click the number beside any slider, type a value and press Enter
+
 - **Profiles:** save the current settings under a name ("Night", "Gaming") and apply them in one click
 - **History:** your settings are snapshotted when the app opens, before a profile is applied, before
   a factory reset and before a restore, so you can experiment freely and go back. "Back to when the
@@ -96,6 +98,10 @@ java --enable-native-access=pantalla -p target/classes:target/lib -m pantalla/pa
 
 `scripts/mon` is a small Bash shortcut for the same monitor through `ddcutil`
 (`mon`, `mon b 40`, `mon b +10`, `mon preset 6500`, `mon in hdmi1`); copy it to `~/.local/bin`.
+
+On Linux, `scripts/install-desktop-entry.sh` adds Pantalla to your app menu and gives its windows
+the Pantalla icon in the dock when you run it from source or the portable zip (the `.deb` and `.rpm`
+do this themselves).
 
 Build on each OS you run it on: Maven pulls the JavaFX native jars for the OS doing the build.
 
@@ -177,6 +183,6 @@ and [m1ddc](https://github.com/waydabber/m1ddc) for DDC/CI on Apple Silicon. Det
 
 ## License
 
-[MIT](LICENSE) © 2026 [Adrián De León](https://github.com/adriandeleon)
+[MIT](LICENSE) © 2026 [Adrián De León](https://www.adeleon.dev)
 
 Pantalla is not affiliated with any monitor maker. Gigabyte and AORUS are trademarks of their owners.

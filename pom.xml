@@ -20,6 +20,7 @@
              Wayland). Pure Java: the transport uses the JDK's Unix-domain sockets. dbus-java logs
              through slf4j, routed into java.util.logging. -->
         <dbus.version>5.2.2</dbus.version>
+        <ikonli.version>12.4.0</ikonli.version>
         <slf4j.version>2.0.20</slf4j.version>
         <main.module>pantalla</main.module>
         <main.class>pantalla.App</main.class>
@@ -35,6 +36,17 @@
             <groupId>io.github.mkpaz</groupId>
             <artifactId>atlantafx-base</artifactId>
             <version>${atlantafx.version}</version>
+        </dependency>
+        <!-- icons: Ikonli with the Material Design 2 pack -->
+        <dependency>
+            <groupId>org.kordamp.ikonli</groupId>
+            <artifactId>ikonli-javafx</artifactId>
+            <version>${ikonli.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.kordamp.ikonli</groupId>
+            <artifactId>ikonli-material2-pack</artifactId>
+            <version>${ikonli.version}</version>
         </dependency>
         <dependency>
             <groupId>com.github.hypfvieh</groupId>
@@ -52,6 +64,13 @@
             <version>${slf4j.version}</version>
         </dependency>
     </dependencies>
+
+    <developers>
+        <developer>
+            <name>Adrián De León</name>
+            <url>https://www.adeleon.dev</url>
+        </developer>
+    </developers>
 
     <licenses>
         <license>

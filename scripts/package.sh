@@ -76,7 +76,10 @@ installer() {
 
 case $OS in
     linux)
-        LINUX=(--linux-package-name pantalla --linux-shortcut --linux-menu-group Utility --linux-app-category utils)
+        # Our own desktop entry (packaging/linux/Pantalla.desktop) adds StartupWMClass, so GNOME/KDE
+        # show Pantalla's icon on its running windows instead of a generic one.
+        LINUX=(--linux-package-name pantalla --linux-shortcut --linux-menu-group Settings --linux-app-category utils
+            --resource-dir packaging/linux)
         installer deb "${LINUX[@]}" --linux-deb-maintainer "adriandeleon@users.noreply.github.com"
         mv "$WORK"/out/*.deb "dist/pantalla-$VERSION-$OS-$ARCH.deb"
         if command -v rpmbuild >/dev/null; then

@@ -44,6 +44,10 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.material2.Material2AL;
+import org.kordamp.ikonli.material2.Material2MZ;
 import pantalla.ddc.DdcException;
 import pantalla.ddc.DdcMonitor;
 import pantalla.ddc.DdcPacket;
@@ -77,6 +81,11 @@ public final class App extends Application {
     private String lastTrayTooltip;
     private boolean quitting;
     private final Label trayStatus = hint("");
+    {
+        // take no space while there's nothing to say
+        trayStatus.managedProperty().bind(trayStatus.textProperty().isNotEmpty());
+        trayStatus.visibleProperty().bind(trayStatus.textProperty().isNotEmpty());
+    }
     private final ListView<History.Snapshot> historyList = new ListView<>();
     /** The snapshot taken when each monitor was first read in this run, by monitor name. */
     private final Map<String, History.Snapshot> sessionStart = new java.util.HashMap<>();
@@ -401,9 +410,87 @@ public final class App extends Application {
 
     // ---------------------------------------------------------------- layout
 
+    // ------------------------------------------------------------------ icons
+
+    /** Sidebar icons, by page name. */
+    private static final Map<String, Ikon> PAGE_ICONS = Map.of(
+            "Picture", Material2AL.BRIGHTNESS_6,
+            "Gaming", Material2MZ.SPORTS_ESPORTS,
+            "Color", Material2MZ.PALETTE,
+            "Input", Material2MZ.SETTINGS_INPUT_HDMI,
+            "Audio", Material2MZ.VOLUME_UP,
+            "Profiles", Material2AL.BOOKMARKS,
+            "History", Material2AL.HISTORY,
+            "System", Material2MZ.SETTINGS,
+            "About", Material2AL.INFO);
+
+    /** Card header icons, by card title. */
+    private static final Map<String, Ikon> CARD_ICONS = Map.ofEntries(
+            Map.entry("Picture", Material2AL.BRIGHTNESS_6),
+            Map.entry("Picture mode", Material2AL.IMAGE),
+            Map.entry("Gaming", Material2MZ.SPORTS_ESPORTS),
+            Map.entry("Tone", Material2MZ.TONALITY),
+            Map.entry("6 axis color", Material2AL.COLOR_LENS),
+            Map.entry("Preset", Material2MZ.STYLE),
+            Map.entry("Gain", Material2MZ.TUNE),
+            Map.entry("Black level", Material2AL.INVERT_COLORS),
+            Map.entry("Input", Material2MZ.SETTINGS_INPUT_HDMI),
+            Map.entry("Audio", Material2MZ.VOLUME_UP),
+            Map.entry("Profiles", Material2AL.BOOKMARKS),
+            Map.entry("History", Material2AL.HISTORY),
+            Map.entry("Information", Material2AL.COMPUTER),
+            Map.entry("Tray", Material2AL.DESKTOP_WINDOWS),
+            Map.entry("Factory reset", Material2MZ.SETTINGS_BACKUP_RESTORE),
+            Map.entry("Power", Material2MZ.POWER_SETTINGS_NEW),
+            Map.entry("About", Material2AL.INFO),
+            Map.entry("Credits", Material2AL.FLARE),
+            Map.entry("License", Material2AL.DETAILS));
+
+    /** A path with the home folder written as ~. */
+    private static String friendlyPath(java.nio.file.Path path) {
+        String home = System.getProperty("user.home");
+        String p = path.toString();
+        return home != null && p.startsWith(home) ? "~" + p.substring(home.length()) : p;
+    }
+
+    private static FontIcon icon(Ikon ikon) {
+        return new FontIcon(ikon);
+    }
+
+    private static <B extends javafx.scene.control.ButtonBase> B withIcon(B button, Ikon ikon) {
+        button.setGraphic(icon(ikon));
+        return button;
+    }
+
+    /** What an empty list shows: an icon, what's missing, and how to fill it. */
+    private static Node emptyState(Ikon ikon, String title, String hint) {
+        FontIcon big = icon(ikon);
+        big.getStyleClass().add("empty-icon");
+        Label t = new Label(title);
+        t.getStyleClass().add(Styles.TEXT_BOLD);
+        Label h = new Label(hint);
+        h.getStyleClass().addAll(Styles.TEXT_SMALL, Styles.TEXT_MUTED);
+        h.setWrapText(true);
+        h.setMaxWidth(320);
+        h.setAlignment(Pos.CENTER);
+        h.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        VBox box = new VBox(6, big, t, h);
+        box.setAlignment(Pos.CENTER);
+        return box;
+    }
+
     private Node header() {
         Label title = new Label("Pantalla");
         title.getStyleClass().add(Styles.TITLE_3);
+        var logoStream = App.class.getResourceAsStream("icon-64.png");
+        if (logoStream != null) {
+            javafx.scene.image.ImageView logo = new javafx.scene.image.ImageView(new javafx.scene.image.Image(logoStream));
+            logo.setFitWidth(30);
+            logo.setFitHeight(30);
+            logo.setSmooth(true);
+            title.setGraphic(logo);
+            title.setGraphicTextGap(10);
+        }
 
         monitorBox.setPromptText("Looking for monitors…");
         monitorBox.setMaxWidth(Double.MAX_VALUE);
@@ -427,12 +514,18 @@ public final class App extends Application {
         refreshButton.setOnAction(e -> discover());
         refreshButton.setTooltip(new Tooltip("Look for monitors again and re-read their settings"));
 
-        Button themeButton = new Button(dark ? "Light" : "Dark");
-        themeButton.getStyleClass().add(Styles.FLAT);
+        withIcon(refreshButton, Material2MZ.REFRESH);
+        Button themeButton = new Button();
+        themeButton.getStyleClass().addAll(Styles.FLAT, Styles.BUTTON_ICON);
+        Runnable themeIcon = () -> {
+            themeButton.setGraphic(icon(dark ? Material2MZ.WB_SUNNY : Material2MZ.NIGHTS_STAY));
+            themeButton.setTooltip(new Tooltip(dark ? "Switch to the light theme" : "Switch to the dark theme"));
+        };
+        themeIcon.run();
         themeButton.setOnAction(e -> {
             dark = !dark;
             applyTheme();
-            themeButton.setText(dark ? "Light" : "Dark");
+            themeIcon.run();
         });
 
         HBox picker = new HBox(8, monitorBox, refreshButton);
@@ -452,6 +545,10 @@ public final class App extends Application {
         ToggleGroup group = new ToggleGroup();
         pageMap.forEach((name, page) -> {
             ToggleButton b = new ToggleButton(name);
+            if (PAGE_ICONS.containsKey(name)) {
+                b.setGraphic(icon(PAGE_ICONS.get(name)));
+                b.setGraphicTextGap(10);
+            }
             b.setUserData(name);
             b.setToggleGroup(group);
             b.setMaxWidth(Double.MAX_VALUE);
@@ -480,6 +577,8 @@ public final class App extends Application {
     private Node statusBar() {
         statusLabel.getStyleClass().add(Styles.TEXT_MUTED);
         statusLabel.setWrapText(true);
+        statusLabel.setGraphic(icon(Material2AL.INFO));
+        statusLabel.setGraphicTextGap(8);
         HBox bar = new HBox(statusLabel);
         bar.setPadding(new Insets(8, 24, 12, 24));
         return bar;
@@ -488,6 +587,12 @@ public final class App extends Application {
     private static Card card(String title, Node... rows) {
         Label header = new Label(title);
         header.getStyleClass().add(Styles.TITLE_4);
+        if (CARD_ICONS.containsKey(title)) {
+            FontIcon i = icon(CARD_ICONS.get(title));
+            i.getStyleClass().add("card-icon");
+            header.setGraphic(i);
+            header.setGraphicTextGap(10);
+        }
         Card card = new Card();
         card.setHeader(header);
         card.setBody(new VBox(12, rows));
@@ -541,6 +646,8 @@ public final class App extends Application {
             t.setMinWidth(36);
             t.setAlignment(Pos.CENTER_RIGHT);
             row.getChildren().add(t);
+        } else if (trailing != null) {
+            row.getChildren().add(trailing);
         }
         row.setAlignment(Pos.CENTER_LEFT);
         return row;
@@ -585,9 +692,19 @@ public final class App extends Application {
         slider.setBlockIncrement(1);
         slider.setMaxWidth(Double.MAX_VALUE);
         sliders.add(slider);
-        Label value = new Label("–");
-        value.getStyleClass().add("slider-value");
-        HBox node = row(name, slider, value);
+        TextField value = valueField(slider, name);
+        Node control = slider;
+        if (code == Vcp.BRIGHTNESS) {
+            FontIcon low = icon(Material2AL.BRIGHTNESS_LOW);
+            FontIcon high = icon(Material2AL.BRIGHTNESS_HIGH);
+            low.getStyleClass().add("slider-end-icon");
+            high.getStyleClass().add("slider-end-icon");
+            HBox.setHgrow(slider, Priority.ALWAYS);
+            HBox withIcons = new HBox(6, low, slider, high);
+            withIcons.setAlignment(Pos.CENTER_LEFT);
+            control = withIcons;
+        }
+        HBox node = row(name, control, value);
 
         Feature f = new Feature(code, node) {
             @Override
@@ -616,6 +733,52 @@ public final class App extends Application {
         });
         features.add(f);
         return node;
+    }
+
+    /**
+     * The number beside a slider, which can also be typed into: Enter or leaving the field moves
+     * the slider there (clamped to its range), which then writes it like a drag would; Escape
+     * puts back the current value. Digits only.
+     */
+    private static TextField valueField(Slider slider, String name) {
+        TextField field = new TextField("–");
+        field.getStyleClass().add("slider-value");
+        field.setPrefColumnCount(3);
+        field.setMinWidth(56);
+        field.setMaxWidth(56);
+        field.setAlignment(Pos.CENTER_RIGHT);
+        field.setTooltip(new Tooltip("Type a value and press Enter"));
+        field.setAccessibleText(name + " value");
+        field.setTextFormatter(new javafx.scene.control.TextFormatter<String>(
+                change -> change.getControlNewText().matches("\\d{0,5}|–") ? change : null));
+        Runnable revert = () -> field.setText(Integer.toString((int) Math.round(slider.getValue())));
+        Runnable commit = () -> {
+            String text = field.getText().strip();
+            if (text.isEmpty() || text.equals("–")) {
+                revert.run();
+                return;
+            }
+            int typed = Integer.parseInt(text);
+            int clamped = (int) Math.max(slider.getMin(), Math.min(slider.getMax(), typed));
+            if (clamped == (int) Math.round(slider.getValue())) {
+                revert.run(); // unchanged (or clamped back to where it is): just tidy the text
+            } else {
+                slider.setValue(clamped);
+            }
+        };
+        field.setOnAction(e -> commit.run());
+        field.focusedProperty().addListener((obs, was, focused) -> {
+            if (!focused) {
+                commit.run();
+            }
+        });
+        field.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                revert.run();
+                e.consume();
+            }
+        });
+        return field;
     }
 
     private Node choice(String name, int code, List<Vcp.Option> options, boolean confirm) {
@@ -718,7 +881,7 @@ public final class App extends Application {
 
     private static final String AUTHOR = "Adrián De León";
     private static final String GIGABYTE = "Gigabyte / AORUS";
-    private static final String AUTHOR_URL = "https://github.com/adriandeleon";
+    private static final String AUTHOR_URL = "https://www.adeleon.dev";
 
     private Node aboutCard() {
         java.util.Properties about = new java.util.Properties();
@@ -810,7 +973,7 @@ public final class App extends Application {
     }
 
     private Button resetButton(String label, int code, String question, String detail) {
-        Button b = new Button(label);
+        Button b = withIcon(new Button(label), Material2MZ.SETTINGS_BACKUP_RESTORE);
         b.setOnAction(e -> {
             DdcMonitor m = monitorBox.getValue();
             if (m == null || !confirm(question, detail)) {
@@ -827,7 +990,7 @@ public final class App extends Application {
     }
 
     private Node powerRow() {
-        Button off = new Button("Put display in standby");
+        Button off = withIcon(new Button("Put display in standby"), Material2MZ.POWER_SETTINGS_NEW);
         off.getStyleClass().add(Styles.DANGER);
         off.setOnAction(e -> {
             DdcMonitor m = monitorBox.getValue();
@@ -843,10 +1006,12 @@ public final class App extends Application {
 
     private Node profilesCard() {
         profileList.setPrefHeight(200);
-        profileList.setPlaceholder(new Label("No profiles yet"));
+        profileList.setPlaceholder(emptyState(Material2AL.BOOKMARKS, "No profiles yet",
+                "Set the monitor up the way you like, give it a name below and save it. "
+                        + "Then one click brings it back."));
         refreshProfiles();
 
-        Button apply = new Button("Apply");
+        Button apply = withIcon(new Button("Apply"), Material2AL.CHECK);
         apply.getStyleClass().add(Styles.ACCENT);
         apply.disableProperty().bind(profileList.getSelectionModel().selectedItemProperty().isNull());
         apply.setOnAction(e -> applyProfile(profileList.getSelectionModel().getSelectedItem()));
@@ -856,7 +1021,7 @@ public final class App extends Application {
             }
         });
 
-        Button delete = new Button("Delete");
+        Button delete = withIcon(new Button("Delete"), Material2AL.DELETE);
         delete.disableProperty().bind(profileList.getSelectionModel().selectedItemProperty().isNull());
         delete.setOnAction(e -> {
             String name = profileList.getSelectionModel().getSelectedItem();
@@ -874,7 +1039,7 @@ public final class App extends Application {
         TextField nameField = new TextField();
         nameField.setPromptText("Name, e.g. Night");
         HBox.setHgrow(nameField, Priority.ALWAYS);
-        Button save = new Button("Save current settings");
+        Button save = withIcon(new Button("Save current settings"), Material2MZ.SAVE);
         save.disableProperty().bind(nameField.textProperty().isEmpty());
         save.setOnAction(e -> saveProfile(nameField.getText().strip(), nameField));
         nameField.setOnAction(e -> save.fire());
@@ -887,7 +1052,7 @@ public final class App extends Application {
                 hint("A profile stores brightness, contrast, sharpness, color preset, gains (for the User preset), "
                         + "black levels and volume. Double-click a profile to apply it."),
                 profileList, actions, saveRow,
-                hint("Saved in " + profiles.file()));
+                hint("Saved in " + friendlyPath(profiles.file())));
     }
 
     private void refreshProfiles() {
@@ -966,9 +1131,10 @@ public final class App extends Application {
 
     private Node historyCard() {
         historyList.setPrefHeight(260);
-        historyList.setPlaceholder(new Label("No snapshots yet"));
+        historyList.setPlaceholder(emptyState(Material2AL.HISTORY, "No snapshots yet",
+                "Pantalla saves your settings when it opens and before big changes."));
 
-        Button start = new Button("Back to when the app opened");
+        Button start = withIcon(new Button("Back to when the app opened"), Material2MZ.UNDO);
         start.getStyleClass().add(Styles.ACCENT);
         start.setOnAction(e -> {
             DdcMonitor m = monitorBox.getValue();
@@ -978,7 +1144,7 @@ public final class App extends Application {
             }
         });
 
-        Button restore = new Button("Restore");
+        Button restore = withIcon(new Button("Restore"), Material2MZ.RESTORE);
         restore.disableProperty().bind(historyList.getSelectionModel().selectedItemProperty().isNull());
         restore.setOnAction(e -> restoreSelected());
         historyList.setOnMouseClicked(e -> {
@@ -987,7 +1153,7 @@ public final class App extends Application {
             }
         });
 
-        Button delete = new Button("Delete");
+        Button delete = withIcon(new Button("Delete"), Material2AL.DELETE);
         delete.disableProperty().bind(historyList.getSelectionModel().selectedItemProperty().isNull());
         delete.setOnAction(e -> {
             History.Snapshot s = historyList.getSelectionModel().getSelectedItem();
@@ -1004,7 +1170,7 @@ public final class App extends Application {
         TextField note = new TextField();
         note.setPromptText("Note (optional), e.g. Before trying HDR");
         HBox.setHgrow(note, Priority.ALWAYS);
-        Button save = new Button("Save snapshot now");
+        Button save = withIcon(new Button("Save snapshot now"), Material2MZ.SAVE);
         save.setOnAction(e -> {
             DdcMonitor m = monitorBox.getValue();
             if (m != null) {
@@ -1026,7 +1192,7 @@ public final class App extends Application {
                         + "reset and before a restore, so you can experiment and always go back. "
                         + "Double-click a snapshot to restore it."),
                 start, historyList, actions, saveRow,
-                hint("Saved in " + history.file() + " (newest " + History.LIMIT + " kept)"));
+                hint("Saved in " + friendlyPath(history.file()) + " (newest " + History.LIMIT + " kept)"));
     }
 
     private void restoreSelected() {

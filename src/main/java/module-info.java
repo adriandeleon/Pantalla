@@ -1,6 +1,9 @@
 module pantalla {
     requires javafx.controls;
     requires atlantafx.base;
+    // Material Design icons. The pack is a service provider, required explicitly so jlink includes it.
+    requires org.kordamp.ikonli.javafx;
+    requires org.kordamp.ikonli.material2;
 
     // Tray icon: the AWT backend (Windows, macOS) and Java2D for the icon image ...
     requires java.desktop;
