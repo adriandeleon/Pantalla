@@ -44,6 +44,9 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
   System). Linux uses the StatusNotifierItem D-Bus protocol (KDE, and GNOME with the
   [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)); Windows
   and macOS use the standard Java tray.
+- **Start at login** (installed app): an XDG autostart entry on Linux, a LaunchAgent on macOS, the
+  `HKCU\…\Run` value on Windows, optionally starting behind the tray icon (`--minimized`). Turning it
+  off in your desktop's own startup settings is respected.
 
 Profiles (`profiles.properties`) and history (`history.tsv`, newest 100 snapshots) are stored in
 `~/.config/pantalla/` (Linux), `~/Library/Application Support/pantalla/` (macOS) or
@@ -104,6 +107,16 @@ the Pantalla icon in the dock when you run it from source or the portable zip (t
 do this themselves).
 
 Build on each OS you run it on: Maven pulls the JavaFX native jars for the OS doing the build.
+
+## Tests
+
+```bash
+mvn test
+```
+
+They cover DDC/CI framing and parsing (with replies captured from an AORUS FI32U), EDID, the
+feature codes, profiles, history, settings, the tray menu model and the start-at-login entries;
+CI runs them on Linux, Windows and macOS.
 
 ## Packaging and releases
 

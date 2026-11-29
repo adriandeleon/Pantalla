@@ -38,6 +38,15 @@ final class Settings {
         return bool("closeToTray", true);
     }
 
+    /** When started at login, come up behind the tray icon rather than showing the window. */
+    boolean autostartInTray() {
+        return bool("autostartInTray", true);
+    }
+
+    void setAutostartInTray(boolean on) throws IOException {
+        set("autostartInTray", on);
+    }
+
     void setTray(boolean on) throws IOException {
         set("tray", on);
     }

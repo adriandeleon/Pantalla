@@ -186,7 +186,7 @@ public final class App extends Application {
                         level("Volume", Vcp.VOLUME))));
         pageMap.put("Profiles", page(profilesCard()));
         pageMap.put("History", page(historyCard()));
-        pageMap.put("System", page(infoCard(), trayCard(), resetCard(), card("Power", powerRow())));
+        pageMap.put("System", page(infoCard(), trayCard(), startupCard(), resetCard(), card("Power", powerRow())));
         pageMap.put("About", page(aboutCard(), textCard("Credits", "NOTICE"), textCard("License", "LICENSE")));
 
         pages = new StackPane(pageMap.values().toArray(Node[]::new));
@@ -216,10 +216,19 @@ public final class App extends Application {
                 stage.hide();
             }
         });
-        stage.show();
+        // Started at login with --minimized: come up behind the tray icon (startTray shows the
+        // window after all if no tray appears); without a tray setting, start minimized instead.
+        boolean minimized = getParameters().getRaw().contains(pantalla.os.AutostartSpec.MINIMIZED);
+        if (minimized && !settings.tray()) {
+            stage.setIconified(true);
+        }
+        if (!minimized || !settings.tray()) {
+            stage.show();
+        }
         if (settings.tray()) {
             startTray();
         }
+        refreshAutostart();
 
         Timeline poll = new Timeline(new KeyFrame(POLL_INTERVAL, e -> pollForChanges()));
         poll.setCycleCount(Timeline.INDEFINITE);
@@ -273,6 +282,9 @@ public final class App extends Application {
                 tray = created.orElse(null);
                 lastTrayMenu = null;
                 lastTrayTooltip = null;
+                if (tray == null && !stage.isShowing()) {
+                    showWindow(); // started --minimized, but there's no tray to wait behind
+                }
                 trayStatus.setText(tray != null ? "" : "This desktop has no tray. On GNOME, install the "
                         + "AppIndicator extension; until then closing the window quits Pantalla.");
                 updateImplicitExit();
@@ -376,6 +388,74 @@ public final class App extends Application {
         }
     }
 
+    // ---------------------------------------------------------------- startup
+
+    private final pantalla.os.Autostart autostart = pantalla.os.Autostart.here();
+
+    /** Rewrites a start-at-login entry that runs but names another launcher or option (never turns one on). */
+    private void refreshAutostart() {
+        Thread t = new Thread(() -> autostart.refresh(settings.autostartInTray()), "autostart");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private Node startupCard() {
+        javafx.scene.control.CheckBox atLogin = new javafx.scene.control.CheckBox("Start Pantalla when you log in");
+        javafx.scene.control.CheckBox inTray = new javafx.scene.control.CheckBox(
+                "Start in the tray, without opening the window");
+        inTray.setSelected(settings.autostartInTray());
+        Label note = hint("");
+        note.managedProperty().bind(note.textProperty().isNotEmpty());
+        note.visibleProperty().bind(note.textProperty().isNotEmpty());
+        atLogin.setDisable(true);
+        inTray.setDisable(true);
+
+        boolean[] updating = {false};
+        java.util.function.Consumer<pantalla.os.Autostart.Result> show = result -> {
+            updating[0] = true;
+            atLogin.setSelected(result == pantalla.os.Autostart.Result.ON);
+            updating[0] = false;
+            boolean installed = result != pantalla.os.Autostart.Result.NOT_INSTALLED;
+            atLogin.setDisable(!installed);
+            inTray.setDisable(!installed || !atLogin.isSelected());
+            note.setText(switch (result) {
+                case NOT_INSTALLED -> "Available in the installed app (.deb, .rpm, .msi, .dmg or the portable zip); "
+                        + "this copy is running from source.";
+                case FAILED -> "Couldn't change the startup entry. Your system's own startup settings may be locked.";
+                default -> "";
+            });
+        };
+        Runnable apply = () -> {
+            boolean on = atLogin.isSelected();
+            boolean tray = inTray.isSelected();
+            atLogin.setDisable(true);
+            worker.submit(() -> autostart.set(on, tray), result -> {
+                show.accept(result);
+                status(result == pantalla.os.Autostart.Result.ON ? "Pantalla will start when you log in"
+                        : result == pantalla.os.Autostart.Result.OFF ? "Pantalla won't start at login" : "");
+            });
+        };
+        atLogin.selectedProperty().addListener((obs, old, on) -> {
+            if (!updating[0]) {
+                apply.run();
+            }
+        });
+        inTray.selectedProperty().addListener((obs, old, on) -> {
+            try {
+                settings.setAutostartInTray(on);
+            } catch (IOException e) {
+                showError(e);
+            }
+            if (atLogin.isSelected()) {
+                apply.run();
+            }
+        });
+        worker.submit(autostart::state, show);
+
+        return card("Startup", atLogin, inTray, note,
+                hint("Turning it off in your desktop's own startup settings is respected here too."));
+    }
+
     private Node trayCard() {
         javafx.scene.control.CheckBox show = new javafx.scene.control.CheckBox("Show an icon in the system tray");
         show.setSelected(settings.tray());
@@ -440,6 +520,7 @@ public final class App extends Application {
             Map.entry("History", Material2AL.HISTORY),
             Map.entry("Information", Material2AL.COMPUTER),
             Map.entry("Tray", Material2AL.DESKTOP_WINDOWS),
+            Map.entry("Startup", Material2MZ.POWER_SETTINGS_NEW),
             Map.entry("Factory reset", Material2MZ.SETTINGS_BACKUP_RESTORE),
             Map.entry("Power", Material2MZ.POWER_SETTINGS_NEW),
             Map.entry("About", Material2AL.INFO),
