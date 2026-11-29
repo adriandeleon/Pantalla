@@ -6,7 +6,8 @@ video cable:
 
 - **Picture:** brightness, contrast, sharpness
 - **Gaming** (Gigabyte / AORUS): picture mode, Black Equalizer, overdrive, Aim Stabilizer,
-  Super Resolution, Low Blue Light
+  Super Resolution, Low Blue Light, crosshair
+- **Color** (Gigabyte / AORUS): color temperature and user levels, gamma, color vibrance, 6 axis color
 - **Color:** preset, current color temperature, RGB gain, RGB black level
 - **Input** source and **audio** volume
 - **Profiles:** save the current settings under a name ("Night", "Gaming") and apply them in one click
@@ -103,6 +104,12 @@ pantalla/ddc/mac/              IOKit IOAVService
   | `E0 0B` | Low Blue Light | 0–10 |
   | `E0 0D` | Super Resolution | 0 off, 1–4 |
   | `E0 2C` | Picture mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7–9 Custom 1–3 |
+  | `E0 03` | Color Temp. | 1 Normal, 2 Warm (confirmed); 0 Cool, 3 User Define (from gbmonctl) |
+  | `E0 04`–`06` | User Define R/G/B levels | 0–100 |
+  | `E0 07` | Gamma | 0 Off, 1 = 1.8 (confirmed); 2–5 presumably 2.0–2.6 |
+  | `E0 08` | Color Vibrance | 0–20 (default 10) |
+  | `E0 37` | Game Assist crosshair | 0 off, 1–4 styles |
+  | `E0 73`–`7E` | 6 axis Color | saturation, hue for R, G, B, C, M, Y; saturation stored ×2 (menu 100 = 200), although the monitor reports max 100 |
 
   Each picture mode keeps its own brightness, color and gaming values, so the app re-reads
   everything after switching modes. A sub-code the monitor doesn't know is answered with a copy

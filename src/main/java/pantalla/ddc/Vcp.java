@@ -125,6 +125,33 @@ public final class Vcp {
     public static final int GB_LOW_BLUE_LIGHT = 0xE00B;    // 0–10, 0 = off
     public static final int GB_SUPER_RESOLUTION = 0xE00D;  // 0 off, 1–4
     public static final int GB_PICTURE_MODE = 0xE02C;      // 0–9
+    public static final int GB_COLOR_TEMP = 0xE003;        // see GB_COLOR_TEMPS
+    public static final int GB_USER_RED = 0xE004;          // 0–100, User Define color temp.
+    public static final int GB_USER_GREEN = 0xE005;
+    public static final int GB_USER_BLUE = 0xE006;
+    public static final int GB_GAMMA = 0xE007;             // 0 off, 1 = 1.8, …
+    public static final int GB_COLOR_VIBRANCE = 0xE008;    // 0–20, default 10
+    public static final int GB_CROSSHAIR = 0xE037;         // 0 off, 1–4 styles
+    /**
+     * 6 axis Color: saturation then hue for each color, from 0xE073 to 0xE07E. Hue is 0–100
+     * as in the menu; saturation is stored doubled (menu 0–100 = 0–200), although the monitor
+     * reports a maximum of 100 for it.
+     */
+    public static final int GB_SIX_AXIS_FIRST = 0xE073;
+    public static final List<String> GB_SIX_AXIS_NAMES = List.of("Red", "Green", "Blue", "Cyan", "Magenta", "Yellow");
+
+    /** Normal (1) and Warm (2) confirmed on the FI32U; the rest follow gbmonctl's M32U notes. */
+    public static final List<Option> GB_COLOR_TEMPS = List.of(
+            new Option(0, "Cool"), new Option(1, "Normal"), new Option(2, "Warm"),
+            new Option(3, "User Define"), new Option(4, "4"));
+
+    /** Off (0) and 1.8 (1) confirmed; 2.0–2.6 follow the usual Gigabyte list. */
+    public static final List<Option> GB_GAMMAS = List.of(
+            new Option(0, "Off"), new Option(1, "1.8"), new Option(2, "2.0"), new Option(3, "2.2"),
+            new Option(4, "2.4"), new Option(5, "2.6"));
+
+    public static final List<Option> GB_CROSSHAIRS = List.of(
+            new Option(0, "Off"), new Option(1, "1"), new Option(2, "2"), new Option(3, "3"), new Option(4, "4"));
 
     /** In the order of the FI32U's menu. */
     public static final List<Option> GB_PICTURE_MODES = List.of(

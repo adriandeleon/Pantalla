@@ -33,7 +33,11 @@ final class Profiles {
             Vcp.BRIGHTNESS, Vcp.CONTRAST, Vcp.SHARPNESS,
             Vcp.VOLUME,
             Vcp.GB_BLACK_EQUALIZER, Vcp.GB_OVERDRIVE, Vcp.GB_AIM_STABILIZER,
-            Vcp.GB_SUPER_RESOLUTION, Vcp.GB_LOW_BLUE_LIGHT);
+            Vcp.GB_SUPER_RESOLUTION, Vcp.GB_LOW_BLUE_LIGHT,
+            Vcp.GB_COLOR_TEMP, Vcp.GB_USER_RED, Vcp.GB_USER_GREEN, Vcp.GB_USER_BLUE,
+            Vcp.GB_GAMMA, Vcp.GB_COLOR_VIBRANCE,
+            0xE073, 0xE074, 0xE075, 0xE076, 0xE077, 0xE078,
+            0xE079, 0xE07A, 0xE07B, 0xE07C, 0xE07D, 0xE07E);
 
     /** Gains are only meaningful (and only kept) for the User preset. */
     static final int USER_PRESET = 0x0B;
@@ -76,7 +80,10 @@ final class Profiles {
         boolean userPreset = values.getOrDefault(Vcp.COLOR_PRESET, -1) == USER_PRESET;
         for (int code : CODES) {
             boolean gain = code == Vcp.RED_GAIN || code == Vcp.GREEN_GAIN || code == Vcp.BLUE_GAIN;
-            if (values.containsKey(code) && (!gain || userPreset)) {
+            // likewise the Gigabyte user levels belong to the User Define color temperature
+            boolean userLevel = code == Vcp.GB_USER_RED || code == Vcp.GB_USER_GREEN || code == Vcp.GB_USER_BLUE;
+            boolean userTemp = values.getOrDefault(Vcp.GB_COLOR_TEMP, -1) == 3;
+            if (values.containsKey(code) && (!gain || userPreset) && (!userLevel || userTemp)) {
                 ordered.put(code, values.get(code));
             }
         }

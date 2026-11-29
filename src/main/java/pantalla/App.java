@@ -122,9 +122,28 @@ public final class App extends Application {
                         choice("Aim Stabilizer", Vcp.GB_AIM_STABILIZER, Vcp.OFF_ON, false),
                         choice("Super Resolution", Vcp.GB_SUPER_RESOLUTION, Vcp.GB_SUPER_RESOLUTION_LEVELS, false),
                         level("Low Blue Light", Vcp.GB_LOW_BLUE_LIGHT),
+                        choice("Crosshair", Vcp.GB_CROSSHAIR, Vcp.GB_CROSSHAIRS, false),
                         hint("Gigabyte / AORUS features, using the manufacturer's own codes. "
                                 + "Other monitors show them greyed out."))));
+        List<Node> axes = new ArrayList<>();
+        for (int i = 0; i < Vcp.GB_SIX_AXIS_NAMES.size(); i++) {
+            String color = Vcp.GB_SIX_AXIS_NAMES.get(i);
+            axes.add(level(color + " saturation", Vcp.GB_SIX_AXIS_FIRST + 2 * i, 100, 2));
+            axes.add(level(color + " hue", Vcp.GB_SIX_AXIS_FIRST + 2 * i + 1));
+        }
+        axes.add(hint("Hue and saturation for each of six colors, as in the monitor's 6 axis Color menu "
+                + "(50 is neutral)."));
         pageMap.put("Color", page(
+                card("Tone",
+                        choice("Color temp.", Vcp.GB_COLOR_TEMP, Vcp.GB_COLOR_TEMPS, false),
+                        level("User red", Vcp.GB_USER_RED),
+                        level("User green", Vcp.GB_USER_GREEN),
+                        level("User blue", Vcp.GB_USER_BLUE),
+                        choice("Gamma", Vcp.GB_GAMMA, Vcp.GB_GAMMAS, false),
+                        level("Color vibrance", Vcp.GB_COLOR_VIBRANCE),
+                        hint("Gigabyte / AORUS settings, kept per picture mode. The user levels apply with "
+                                + "the User Define color temperature.")),
+                card("6 axis color", axes.toArray(Node[]::new)),
                 card("Preset",
                         choice("Preset", Vcp.COLOR_PRESET, Vcp.COLOR_PRESETS, false),
                         colorTemperature(),
@@ -339,6 +358,15 @@ public final class App extends Application {
     }
 
     private Node level(String name, int code) {
+        return level(name, code, 0, 1);
+    }
+
+    /**
+     * A slider. {@code fixedMax} (when > 0) overrides the maximum the monitor reports, in
+     * displayed units; {@code scale} converts displayed units to the monitor's (the FI32U
+     * stores 6-axis saturation at twice the value its menu shows).
+     */
+    private Node level(String name, int code, int fixedMax, int scale) {
         Slider slider = new Slider(0, 100, 0);
         slider.setBlockIncrement(1);
         slider.setMaxWidth(Double.MAX_VALUE);
@@ -353,10 +381,11 @@ public final class App extends Application {
                 updating = true;
                 // Some monitors report a max below the real range (the FI32U says 100 for
                 // RGB gains it reports as 119–128); widen the slider rather than clip.
-                int max = r.max() > 0 && r.current() <= r.max() ? r.max() : 255;
+                int shown = r.current() / scale;
+                int max = fixedMax > 0 ? fixedMax : r.max() > 0 && r.current() <= r.max() ? r.max() : 255;
                 slider.setMax(max);
-                slider.setValue(r.current());
-                value.setText(Integer.toString(r.current()));
+                slider.setValue(shown);
+                value.setText(Integer.toString(shown));
                 updating = false;
             }
         };
@@ -364,7 +393,7 @@ public final class App extends Application {
             int n = (int) Math.round(v.doubleValue());
             value.setText(Integer.toString(n));
             if (!f.updating && monitorBox.getValue() != null) {
-                worker.write(monitorBox.getValue(), code, n);
+                worker.write(monitorBox.getValue(), code, n * scale);
             }
         });
         features.add(f);
@@ -421,6 +450,9 @@ public final class App extends Application {
             if (code == Vcp.COLOR_PRESET) {
                 // a preset changes the temperature and the gains
                 reread(monitor, Vcp.COLOR_TEMP_REQUEST, Vcp.RED_GAIN, Vcp.GREEN_GAIN, Vcp.BLUE_GAIN);
+            } else if (code == Vcp.GB_COLOR_TEMP) {
+                // each color temperature has its own R/G/B levels
+                reread(monitor, Vcp.GB_USER_RED, Vcp.GB_USER_GREEN, Vcp.GB_USER_BLUE);
             } else if (code == Vcp.GB_AIM_STABILIZER) {
                 showBrightnessLock(option.value() == 1);
             } else if (code == Vcp.GB_PICTURE_MODE) {
