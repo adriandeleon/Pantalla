@@ -1,0 +1,116 @@
+# Pantalla
+
+*Pantalla* (Spanish for "screen") is a small JavaFX + [AtlantaFX](https://github.com/mkpaz/atlantafx)
+desktop app that controls a monitor's settings over **DDC/CI**, the protocol monitors speak over the
+video cable:
+
+- **Picture:** brightness, contrast, sharpness
+- **Gaming** (Gigabyte / AORUS): picture mode, Black Equalizer, overdrive, Aim Stabilizer,
+  Super Resolution, Low Blue Light
+- **Color:** preset, current color temperature, RGB gain, RGB black level
+- **Input** source and **audio** volume
+- **Profiles:** save the current settings under a name ("Night", "Gaming") and apply them in one click
+- **History:** your settings are snapshotted when the app opens, before a profile is applied, before
+  a factory reset and before a restore, so you can experiment freely and go back. "Back to when the
+  app opened" undoes everything from this session; any snapshot can be restored or saved by hand.
+- **System:** refresh rate, scaling, firmware and controller info; factory resets; standby
+- **Auto-refresh:** changes made with the monitor's own buttons show up within ~3 s, using the
+  monitor's "new control value" flag (`0x02`)
+
+Profiles (`profiles.properties`) and history (`history.tsv`, newest 100 snapshots) are stored in
+`~/.config/pantalla/` (Linux), `~/Library/Application Support/pantalla/` (macOS) or
+`%APPDATA%\pantalla\` (Windows).
+
+It talks to the monitor directly on every OS, with no ddcutil or other helper installed, through
+Java's FFM API (`java.lang.foreign`):
+
+| OS | How | Status |
+|---|---|---|
+| Linux | DDC/CI packets over `/dev/i2c-N` (`i2c-dev`), monitors found by reading EDID on each GPU I2C bus | Tested (AORUS FI32U, NVIDIA driver) |
+| Windows | Monitor Configuration API (`dxva2.dll`) | Written, not yet run |
+| macOS (Apple Silicon) | IOKit `IOAVService` I2C, as used by MonitorControl / m1ddc | Written, not yet run |
+
+Intel Macs aren't supported. On M1 and base M2 Macs, the built-in HDMI port doesn't pass DDC/CI
+through; USB-C / Thunderbolt / DisplayPort connections do.
+
+## Requirements
+
+- JDK 25 or newer
+- Maven 3.9+
+- Linux only: the `i2c-dev` module loaded (`sudo modprobe i2c-dev`) and read/write access to
+  `/dev/i2c-*`. Installing `ddcutil` sets that up, or add yourself to the `i2c` group:
+  `sudo usermod -aG i2c $USER`, then log in again.
+
+## Run
+
+```bash
+mvn javafx:run
+```
+
+or, after `mvn package`:
+
+```bash
+java --enable-native-access=javafx.graphics,pantalla -p target/classes:target/lib -m pantalla/pantalla.App
+```
+
+(On Windows, use `;` instead of `:` in the module path.)
+
+A command-line check that skips the UI, listing monitors and reading every feature:
+
+```bash
+java --enable-native-access=pantalla -p target/classes:target/lib -m pantalla/pantalla.Probe
+java --enable-native-access=pantalla -p target/classes:target/lib -m pantalla/pantalla.Probe set 10 50   # brightness 50
+```
+
+Build on each OS you run it on: Maven pulls the JavaFX native jars for the OS doing the build.
+
+## Layout
+
+```
+pantalla/App.java              UI (AtlantaFX Primer light/dark)
+pantalla/DdcWorker.java        single background thread for DDC traffic; coalesces slider writes
+pantalla/Probe.java            headless check
+pantalla/ddc/DdcPacket.java    DDC/CI framing and checksums (Linux + macOS)
+pantalla/ddc/Vcp.java          MCCS feature codes and option values
+pantalla/ddc/linux/            /dev/i2c via libc open/ioctl/read/write
+pantalla/ddc/windows/          dxva2.dll
+pantalla/ddc/mac/              IOKit IOAVService
+```
+
+## Notes on the AORUS FI32U
+
+- It reports RGB gains of ~120 with a maximum of 100, so the real range is probably 0–255. The
+  slider widens to 255 when the current value is above the reported maximum.
+- It ignores writes to color temperature (`0x0C`) and scaling (`0x86`), so the app shows those
+  read-only. Color temperature changes through the presets.
+- Its own writes and button presses both raise the `0x02` "changed" flag; the app treats a raised
+  flag as its own if it wrote anything since the previous check.
+- Gaming features live behind VCP `0xE0` plus a **sub-code byte**: ordinary Get/Set VCP frames
+  with one extra code byte (`51 84 01 E0 02 chk` to read Black Equalizer). ddcutil only sends
+  one-byte codes, so it can't reach them. The app writes these codes as 16-bit numbers
+  (`0xE002`). Gigabyte's OSD Sidekick sends the same frames over the monitor's USB HID device
+  (`0bda:1100`); here they go over the video cable like any other DDC/CI request. Decoded by
+  changing each setting in the monitor's menu and diffing all 256 sub-codes:
+
+  | Code | Setting | Values |
+  |---|---|---|
+  | `E0 02` | Black Equalizer | 0–20 (default 10) |
+  | `E0 09` | Overdrive | 0 Off, 1 Smart OD, 2 Picture Quality, 3 Balance, 4 Speed |
+  | `E0 0A` | Aim Stabilizer | 0 off, 1 on |
+  | `E0 0B` | Low Blue Light | 0–10 |
+  | `E0 0D` | Super Resolution | 0 off, 1–4 |
+  | `E0 2C` | Picture mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7–9 Custom 1–3 |
+
+  Each picture mode keeps its own brightness, color and gaming values, so the app re-reads
+  everything after switching modes. A sub-code the monitor doesn't know is answered with a copy
+  of its previous reply, which is how unsupported codes are detected. Vendor codes are only
+  written to a monitor that answered them. Windows can't send them: dxva2 only takes one-byte
+  codes.
+- Its capability string lists VGA/DVI inputs it doesn't have. HDMI 2 (`0x12`) and USB-C (`0x1B`)
+  are standard / common values that haven't been confirmed on this monitor yet.
+
+## License
+
+[MIT](LICENSE) © 2026 [Adrián De León](https://github.com/adriandeleon)
+
+Pantalla is not affiliated with any monitor maker. Gigabyte and AORUS are trademarks of their owners.

@@ -1,0 +1,41 @@
+/* Sidebar navigation */
+.nav {
+    -fx-padding: 4 8 16 16;
+    -fx-spacing: 2;
+    -fx-pref-width: 168;
+    -fx-min-width: 168;
+}
+
+.nav .toggle-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-background-radius: 6;
+    -fx-alignment: center-left;
+    -fx-padding: 7 12;
+    -fx-text-fill: -color-fg-default;
+}
+
+.nav .toggle-button:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.nav .toggle-button:selected {
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-accent-fg;
+    -fx-font-weight: bold;
+}
+
+/* Pages */
+.page,
+.page > .viewport {
+    -fx-background-color: transparent;
+}
+
+.info-value {
+    -fx-font-weight: bold;
+}
+
+.slider-value {
+    -fx-font-weight: bold;
+}
