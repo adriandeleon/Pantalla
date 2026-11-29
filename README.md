@@ -62,6 +62,9 @@ java --enable-native-access=pantalla -p target/classes:target/lib -m pantalla/pa
 java --enable-native-access=pantalla -p target/classes:target/lib -m pantalla/pantalla.Probe set 10 50   # brightness 50
 ```
 
+`scripts/mon` is a small Bash shortcut for the same monitor through `ddcutil`
+(`mon`, `mon b 40`, `mon b +10`, `mon preset 6500`, `mon in hdmi1`); copy it to `~/.local/bin`.
+
 Build on each OS you run it on: Maven pulls the JavaFX native jars for the OS doing the build.
 
 ## Layout

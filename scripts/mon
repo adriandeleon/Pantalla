@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# mon — quick DDC/CI shortcuts for the Gigabyte AORUS FI32U (via ddcutil)
+#
+#   mon                 show current settings
+#   mon b [N|+N|-N]     brightness   (no value = show)
+#   mon c [N|+N|-N]     contrast
+#   mon v [N|+N|-N]     speaker volume
+#   mon preset [NAME]   srgb | native | 5000 | 6500 | 7500 | 9300 | user
+#   mon in [NAME]       dp | hdmi1 | hdmi2 | usbc   (switching away blanks this PC's screen)
+#   mon off             turn the display off (wake it with the monitor's power button or input)
+#
+# The I2C bus is 4 by default; override with MON_BUS=n. If the bus has moved
+# (after a reboot or driver change), it falls back to finding the monitor by model.
+
+set -euo pipefail
+
+BUS="${MON_BUS:-4}"
+MODEL="AORUS FI32U"
+
+ddc() {
+  ddcutil -b "$BUS" "$@" 2>/dev/null && return 0
+  ddcutil -l "$MODEL" "$@"
+}
+
+declare -A PRESETS=([srgb]=01 [native]=02 [5000]=04 [6500]=05 [7500]=06 [9300]=08 [user]=0b)
+declare -A PRESET_NAMES=([01]=sRGB [02]=Native [04]="5000 K" [05]="6500 K" [06]="7500 K" [08]="9300 K" [0b]="User 1")
+# dp and hdmi1 come from the monitor's own capability list; hdmi2 and usbc are
+# the standard MCCS codes and have not been confirmed on this monitor.
+declare -A INPUTS=([dp]=0f [hdmi1]=11 [hdmi2]=12 [usbc]=1b)
+declare -A INPUT_NAMES=([0f]=DisplayPort [11]="HDMI 1" [12]="HDMI 2" [1b]=USB-C)
+
+# Print the current value of a continuous feature (brightness, contrast, volume).
+cont_value() {
+  local f; read -ra f < <(ddc getvcp --terse "$1")
+  if [[ ${f[2]} == C ]]; then echo "${f[3]}"; else echo $((16#${f[-1]#x})); fi
+}
+# Print the low byte (hex, no prefix) of a non-continuous feature.
+nc_value() { ddc getvcp --terse "$1" | awk '{v=$NF; sub(/^x/,"",v); print v}'; }
+
+status() {
+  local out b c p i v
+  out=$(ddc getvcp --terse 10 12 14 60 62)
+  b=$(awk '$2=="10"{print $4"/"$5}' <<<"$out")
+  c=$(awk '$2=="12"{print $4"/"$5}' <<<"$out")
+  p=$(awk '$2=="14"{v=$NF; sub(/^x/,"",v); print v}' <<<"$out")
+  i=$(awk '$2=="60"{v=$NF; sub(/^x/,"",v); print v}' <<<"$out")
+  v=$(awk '$2=="62"{v=$NF; sub(/^x/,"",v); print v}' <<<"$out"); v=$((16#$v))
+  printf 'Brightness  %s\nContrast    %s\nPreset      %s\nInput       %s\nVolume      %s\n' \
+    "$b" "$c" "${PRESET_NAMES[$p]:-0x$p}" "${INPUT_NAMES[$i]:-0x$i}" "$v"
+}
+
+# Set or show a 0–100 feature. Accepts N, +N or -N.
+level() {
+  local code=$1 label=$2 val=${3:-}
+  if [[ -z $val ]]; then
+    echo "$label: $(cont_value "$code")"
+  elif [[ $val =~ ^([+-])([0-9]+)$ ]]; then
+    ddc setvcp "$code" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+    echo "$label: $(cont_value "$code")"
+  elif [[ $val =~ ^[0-9]+$ ]] && (( val <= 100 )); then
+    ddc setvcp "$code" "$val"
+    echo "$label: $val"
+  else
+    echo "mon: $label must be 0-100, +N or -N" >&2; exit 2
+  fi
+}
+
+pick() {  # pick <code> <label> <assoc-array-name> <names-array-name> [choice]
+  local code=$1 label=$2 choice=${5:-}
+  local -n map=$3 names=$4
+  if [[ -z $choice ]]; then
+    local cur; cur=$(nc_value "$code")
+    echo "$label: ${names[$cur]:-0x$cur}"
+    echo "options: ${!map[*]}"
+    return
+  fi
+  local hex=${map[${choice,,}]:-}
+  [[ -n $hex ]] || { echo "mon: unknown $label '$choice' (options: ${!map[*]})" >&2; exit 2; }
+  ddc setvcp "$code" "x$hex"
+  echo "$label: ${names[$hex]}"
+}
+
+cmd=${1:-status}; shift || true
+case $cmd in
+  status|s)          status ;;
+  b|bright*)         level 10 Brightness "${1:-}" ;;
+  c|contrast)        level 12 Contrast "${1:-}" ;;
+  v|vol*)            level 62 Volume "${1:-}" ;;
+  p|preset)          pick 14 Preset PRESETS PRESET_NAMES "${1:-}" ;;
+  in|input)          pick 60 Input INPUTS INPUT_NAMES "${1:-}" ;;
+  off)               ddc setvcp d6 x05 ;;
+  -h|--help|help)    sed -n '2,13s/^# \{0,1\}//p' "$0" ;;
+  *)                 echo "mon: unknown command '$cmd' (try: mon help)" >&2; exit 2 ;;
+esac
