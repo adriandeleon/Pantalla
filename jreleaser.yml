@@ -1,0 +1,45 @@
+# JReleaser publishes a GitHub release from the installers the release workflow builds on
+# each OS (see .github/workflows/release.yml and scripts/package.sh).
+# Local dry run:  jreleaser full-release --dry-run   (with the files in artifacts/)
+project:
+  name: Pantalla
+  description: Control your monitor's settings over DDC/CI
+  longDescription: |
+    Pantalla is a JavaFX desktop app that controls a monitor's brightness, contrast, color,
+    input, audio and gaming features over DDC/CI, with profiles and an undo history.
+  authors:
+    - Adrián De León
+  license: MIT
+  inceptionYear: '2026'
+  links:
+    homepage: https://github.com/adriandeleon/Pantalla
+  java:
+    version: '25'
+    groupId: io.github.adriandeleon
+    artifactId: pantalla
+    mainModule: pantalla
+    mainClass: pantalla.App
+
+release:
+  github:
+    owner: adriandeleon
+    name: Pantalla
+    tagName: 'v{{projectVersion}}'
+    releaseName: 'Pantalla {{projectVersion}}'
+    overwrite: true
+    changelog:
+      formatted: ALWAYS
+      skipMergeCommits: true
+      format: '- {{commitShortHash}} {{commitTitle}}'
+      contentTemplate: .github/release-notes.tpl
+
+checksum:
+  individual: true
+
+files:
+  globs:
+    - pattern: 'artifacts/**/pantalla-*.deb'
+    - pattern: 'artifacts/**/pantalla-*.rpm'
+    - pattern: 'artifacts/**/pantalla-*.dmg'
+    - pattern: 'artifacts/**/pantalla-*.msi'
+    - pattern: 'artifacts/**/pantalla-*.zip'

@@ -34,6 +34,12 @@ Java's FFM API (`java.lang.foreign`):
 Intel Macs aren't supported. On M1 and base M2 Macs, the built-in HDMI port doesn't pass DDC/CI
 through; USB-C / Thunderbolt / DisplayPort connections do.
 
+## Download
+
+[Releases](https://github.com/adriandeleon/Pantalla/releases) have installers that bundle their own
+Java runtime: `.deb` and `.rpm` for Linux, `.msi` for Windows, `.dmg` for macOS (Apple Silicon), and
+a portable `.zip` for each.
+
 ## Requirements
 
 - JDK 25 or newer
@@ -67,6 +73,20 @@ java --enable-native-access=pantalla -p target/classes:target/lib -m pantalla/pa
 (`mon`, `mon b 40`, `mon b +10`, `mon preset 6500`, `mon in hdmi1`); copy it to `~/.local/bin`.
 
 Build on each OS you run it on: Maven pulls the JavaFX native jars for the OS doing the build.
+
+## Packaging and releases
+
+`scripts/package.sh` builds the installers for the OS it runs on with `jpackage`, into `dist/`:
+`.deb` + `.rpm` on Linux (`.rpm` needs `rpmbuild`), `.dmg` on macOS, `.msi` on Windows (needs the
+[WiX Toolset](https://wixtoolset.org); run it from Git Bash), and a portable `.zip` everywhere.
+
+GitHub Actions:
+
+- **CI** (`.github/workflows/ci.yml`) builds on Linux, Windows and macOS for every push and pull request.
+- **Release** (`.github/workflows/release.yml`) runs `scripts/package.sh` on all three, then
+  [JReleaser](https://jreleaser.org) (`jreleaser.yml`) publishes a GitHub release with every file,
+  checksums and a changelog. To release, set the version in `pom.xml`, commit, and push a matching
+  tag: `git tag v0.2.0 && git push origin v0.2.0`. Running the workflow by hand does a dry run.
 
 ## Layout
 
