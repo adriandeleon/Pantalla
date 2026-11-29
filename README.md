@@ -4,19 +4,39 @@
 desktop app that controls a monitor's settings over **DDC/CI**, the protocol monitors speak over the
 video cable:
 
+![Pantalla's Gaming page](docs/screenshot-gaming.png)
+
+### Works with any DDC/CI monitor
+
+These use the standard VESA MCCS feature codes. Monitors implement different subsets, and anything a
+monitor doesn't answer is greyed out.
+
 - **Picture:** brightness, contrast, sharpness
-- **Gaming** (Gigabyte / AORUS): picture mode, Black Equalizer, overdrive, Aim Stabilizer,
-  Super Resolution, Low Blue Light, crosshair
-- **Color** (Gigabyte / AORUS): color temperature and user levels, gamma, color vibrance, 6 axis color
-- **Color:** preset, current color temperature, RGB gain, RGB black level
+- **Color:** color preset, color temperature (read-only on some monitors), RGB gain, RGB black level
 - **Input** source and **audio** volume
+- **System:** refresh rate, scaling, firmware and controller info; factory resets; standby
+- **Auto-refresh:** changes made with the monitor's own buttons show up within ~3 s, using the
+  monitor's "new control value" flag (`0x02`)
+
+### Gigabyte / AORUS only
+
+These use Gigabyte's own two-byte codes (`0xE0` plus a sub-code; see
+[Notes on the AORUS FI32U](#notes-on-the-aorus-fi32u)) and are marked **Gigabyte / AORUS only** in the
+app. They were decoded on an AORUS FI32U; other Gigabyte models from the same family (M27Q, M32U,
+...) use the same scheme, but their code lists may differ. Not available on Windows (see below).
+
+- **Picture mode:** Standard, Arcade, FPS, RTS/RPG, Movie, Reader, sRGB, Custom 1–3
+- **Gaming:** Black Equalizer, overdrive, Aim Stabilizer, Super Resolution, Low Blue Light, crosshair
+- **Color:** color temperature with user R/G/B levels, gamma, color vibrance, 6 axis color
+
+![Pantalla's Color page](docs/screenshot-color.png)
+
+### App features (any monitor)
+
 - **Profiles:** save the current settings under a name ("Night", "Gaming") and apply them in one click
 - **History:** your settings are snapshotted when the app opens, before a profile is applied, before
   a factory reset and before a restore, so you can experiment freely and go back. "Back to when the
   app opened" undoes everything from this session; any snapshot can be restored or saved by hand.
-- **System:** refresh rate, scaling, firmware and controller info; factory resets; standby
-- **Auto-refresh:** changes made with the monitor's own buttons show up within ~3 s, using the
-  monitor's "new control value" flag (`0x02`)
 
 Profiles (`profiles.properties`) and history (`history.tsv`, newest 100 snapshots) are stored in
 `~/.config/pantalla/` (Linux), `~/Library/Application Support/pantalla/` (macOS) or
@@ -138,6 +158,17 @@ pantalla/ddc/mac/              IOKit IOAVService
   codes.
 - Its capability string lists VGA/DVI inputs it doesn't have. HDMI 2 (`0x12`) and USB-C (`0x1B`)
   are standard / common values that haven't been confirmed on this monitor yet.
+
+## Credits
+
+Pantalla stands on documentation and reverse-engineering work by others: the VESA DDC/CI and MCCS
+standards; kelvie's [Gigabyte OSD Sidekick notes](https://gist.github.com/kelvie/fa562c4643c4abc8d91bb192b325995b)
+and [gbmonctl](https://github.com/kelvie/gbmonctl), which first documented the two-byte `0xE0xx`
+codes; [wadimw](https://gist.github.com/wadimw/4ac972d07ed1f3b6f22a101375ecac41) and
+[P403n1x87/m27q](https://github.com/P403n1x87/m27q); Gigabyte's AORUS FI32U manual;
+[ddcutil](https://www.ddcutil.com); and [MonitorControl](https://github.com/MonitorControl/MonitorControl)
+and [m1ddc](https://github.com/waydabber/m1ddc) for DDC/CI on Apple Silicon. Details are in
+[NOTICE](NOTICE), and on the app's About page.
 
 ## License
 

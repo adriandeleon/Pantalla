@@ -113,18 +113,17 @@ public final class App extends Application {
                         level("Contrast", Vcp.CONTRAST),
                         level("Sharpness", Vcp.SHARPNESS))));
         pageMap.put("Gaming", page(
-                card("Picture mode",
+                vendorCard("Picture mode", GIGABYTE,
                         choice("Mode", Vcp.GB_PICTURE_MODE, Vcp.GB_PICTURE_MODES, false),
                         hint("Each picture mode keeps its own brightness, color and gaming settings.")),
-                card("Gaming",
+                vendorCard("Gaming", GIGABYTE,
                         level("Black Equalizer", Vcp.GB_BLACK_EQUALIZER),
                         choice("Overdrive", Vcp.GB_OVERDRIVE, Vcp.GB_OVERDRIVE_LEVELS, false),
                         choice("Aim Stabilizer", Vcp.GB_AIM_STABILIZER, Vcp.OFF_ON, false),
                         choice("Super Resolution", Vcp.GB_SUPER_RESOLUTION, Vcp.GB_SUPER_RESOLUTION_LEVELS, false),
                         level("Low Blue Light", Vcp.GB_LOW_BLUE_LIGHT),
                         choice("Crosshair", Vcp.GB_CROSSHAIR, Vcp.GB_CROSSHAIRS, false),
-                        hint("Gigabyte / AORUS features, using the manufacturer's own codes. "
-                                + "Other monitors show them greyed out."))));
+                        hint("Other monitors show these greyed out."))));
         List<Node> axes = new ArrayList<>();
         for (int i = 0; i < Vcp.GB_SIX_AXIS_NAMES.size(); i++) {
             String color = Vcp.GB_SIX_AXIS_NAMES.get(i);
@@ -134,16 +133,16 @@ public final class App extends Application {
         axes.add(hint("Hue and saturation for each of six colors, as in the monitor's 6 axis Color menu "
                 + "(50 is neutral)."));
         pageMap.put("Color", page(
-                card("Tone",
+                vendorCard("Tone", GIGABYTE,
                         choice("Color temp.", Vcp.GB_COLOR_TEMP, Vcp.GB_COLOR_TEMPS, false),
                         level("User red", Vcp.GB_USER_RED),
                         level("User green", Vcp.GB_USER_GREEN),
                         level("User blue", Vcp.GB_USER_BLUE),
                         choice("Gamma", Vcp.GB_GAMMA, Vcp.GB_GAMMAS, false),
                         level("Color vibrance", Vcp.GB_COLOR_VIBRANCE),
-                        hint("Gigabyte / AORUS settings, kept per picture mode. The user levels apply with "
-                                + "the User Define color temperature.")),
-                card("6 axis color", axes.toArray(Node[]::new)),
+                        hint("Kept per picture mode. The user levels apply with the User Define "
+                                + "color temperature.")),
+                vendorCard("6 axis color", GIGABYTE, axes.toArray(Node[]::new)),
                 card("Preset",
                         choice("Preset", Vcp.COLOR_PRESET, Vcp.COLOR_PRESETS, false),
                         colorTemperature(),
@@ -168,7 +167,7 @@ public final class App extends Application {
         pageMap.put("Profiles", page(profilesCard()));
         pageMap.put("History", page(historyCard()));
         pageMap.put("System", page(infoCard(), resetCard(), card("Power", powerRow())));
-        pageMap.put("About", page(aboutCard(), licenseCard()));
+        pageMap.put("About", page(aboutCard(), textCard("Credits", "NOTICE"), textCard("License", "LICENSE")));
 
         pages = new StackPane(pageMap.values().toArray(Node[]::new));
         pages.setDisable(true);
@@ -182,6 +181,12 @@ public final class App extends Application {
         Scene scene = new Scene(root, 780, 620);
         scene.getStylesheets().add(App.class.getResource("app.css").toExternalForm());
         stage.setTitle("Pantalla");
+        for (int size : new int[] {16, 32, 48, 64, 128, 256}) {
+            var icon = App.class.getResourceAsStream("icon-" + size + ".png");
+            if (icon != null) {
+                stage.getIcons().add(new javafx.scene.image.Image(icon));
+            }
+        }
         stage.setScene(scene);
         stage.setMinWidth(640);
         stage.setMinHeight(420);
@@ -293,6 +298,22 @@ public final class App extends Application {
         Card card = new Card();
         card.setHeader(header);
         card.setBody(new VBox(12, rows));
+        return card;
+    }
+
+    /**
+     * A card of manufacturer-specific settings, badged so it's clear they aren't standard
+     * DDC/CI and only work on that maker's monitors.
+     */
+    private static Card vendorCard(String title, String vendor, Node... rows) {
+        Card card = card(title, rows);
+        Label badge = new Label(vendor + " only");
+        badge.getStyleClass().add("vendor-badge");
+        Tooltip.install(badge, new Tooltip("Uses " + vendor + "'s own DDC/CI codes. "
+                + "Greyed out on monitors that don't answer them."));
+        HBox header = new HBox(10, card.getHeader(), badge);
+        header.setAlignment(Pos.CENTER_LEFT);
+        card.setHeader(header);
         return card;
     }
 
@@ -499,6 +520,7 @@ public final class App extends Application {
     // ------------------------------------------------------------------ about
 
     private static final String AUTHOR = "Adrián De León";
+    private static final String GIGABYTE = "Gigabyte / AORUS";
     private static final String AUTHOR_URL = "https://github.com/adriandeleon";
 
     private Node aboutCard() {
@@ -527,23 +549,25 @@ public final class App extends Application {
                 row("Runtime", infoText("Java " + Runtime.version() + " · JavaFX "
                         + System.getProperty("javafx.runtime.version", "?") + " · "
                         + System.getProperty("os.name") + " " + System.getProperty("os.arch")), null),
-                hint("Built with JavaFX and AtlantaFX. Pantalla is not affiliated with any monitor maker; "
-                        + "Gigabyte and AORUS are trademarks of their owners."));
+                hint("Built with JavaFX and AtlantaFX, on protocol work by many others: see Credits below. "
+                        + "Pantalla is not affiliated with any monitor maker; Gigabyte and AORUS are "
+                        + "trademarks of their owners."));
     }
 
-    private Node licenseCard() {
+    /** A card showing a bundled text file (LICENSE, NOTICE). */
+    private Node textCard(String title, String resource) {
         String text;
-        try (var in = App.class.getResourceAsStream("LICENSE")) {
-            text = in == null ? "MIT License" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        try (var in = App.class.getResourceAsStream(resource)) {
+            text = in == null ? "See " + resource + " in the source repository." : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (IOException e) {
-            text = "MIT License";
+            text = "See " + resource + " in the source repository.";
         }
         javafx.scene.control.TextArea area = new javafx.scene.control.TextArea(text);
         area.setEditable(false);
         area.setWrapText(true);
         area.setPrefRowCount(14);
         area.getStyleClass().add(Styles.TEXT_SMALL);
-        return card("License", area);
+        return card(title, area);
     }
 
     private static Label infoText(String text) {

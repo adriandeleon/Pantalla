@@ -1,0 +1,59 @@
+Pantalla
+Copyright (c) 2026 Adrián De León
+Licensed under the MIT License (see LICENSE).
+
+Pantalla is not affiliated with or endorsed by GIGABYTE Technology, VESA or any monitor maker.
+GIGABYTE and AORUS are trademarks of GIGABYTE Technology Co., Ltd.
+
+-------------------------------------------------------------------------------------------------
+Credits: documentation and reverse-engineering work this project builds on
+-------------------------------------------------------------------------------------------------
+
+No code was copied from the projects below. They documented the protocols, codes and techniques
+that Pantalla implements, and they deserve the credit for that work.
+
+Standards
+  - VESA Display Data Channel Command Interface (DDC/CI) and Monitor Control Command Set (MCCS):
+    message framing, checksums and the standard feature codes (brightness 0x10, contrast 0x12,
+    input 0x60, ...).
+    https://vesa.org
+
+Gigabyte / AORUS manufacturer codes (two-byte 0xE0xx features)
+  - kelvie, "gigabyte sidekick reversing notes" and gbmonctl: captured Gigabyte OSD Sidekick's
+    USB traffic and found that it sends DDC/CI frames with two-byte 0xE0xx feature codes, and
+    published codes and ranges including Low Blue Light (E0 0B), KVM switch (E0 69), color mode
+    (E0 03), crosshair (E0 37), refresh-rate overlay (E0 22), gaming timer and counter.
+    https://gist.github.com/kelvie/fa562c4643c4abc8d91bb192b325995b
+    https://gist.github.com/kelvie/0b4edb12b90f6a1933c57c7f07625d70
+    https://github.com/kelvie/gbmonctl
+  - wadimw, Gigabyte M27Q control script and notes (OSD Sidekick message format, KVM).
+    https://gist.github.com/wadimw/4ac972d07ed1f3b6f22a101375ecac41
+  - P403n1x87, m27q: Python control library for the Gigabyte M27Q.
+    https://github.com/P403n1x87/m27q
+  - GIGABYTE, AORUS FI32U User's Manual: OSD menu structure, option names and ranges.
+    https://www.gigabyte.com/Monitor/AORUS-FI32U/support
+  - The remaining codes (picture mode E0 2C, Black Equalizer E0 02, overdrive E0 09, Aim
+    Stabilizer E0 0A, Super Resolution E0 0D, gamma E0 07, color vibrance E0 08, user R/G/B levels
+    E0 04-06, 6 axis color E0 73-7E) were decoded for this project on an AORUS FI32U, by changing
+    each setting in the monitor's menu and comparing every sub-code before and after.
+
+Platform techniques
+  - ddcutil (Sanford Rockowitz): finding monitors by probing each GPU I2C bus for an EDID, the
+    i2c-dev access model and many monitor quirks.
+    https://www.ddcutil.com
+  - MonitorControl and m1ddc: DDC/CI on Apple Silicon through IOAVService, including the
+    data-address and checksum details for Get requests.
+    https://github.com/MonitorControl/MonitorControl
+    https://github.com/waydabber/m1ddc
+  - Microsoft Monitor Configuration API (dxva2.dll) documentation.
+    https://learn.microsoft.com/windows/win32/monitor/monitor-configuration
+
+-------------------------------------------------------------------------------------------------
+Third-party software
+-------------------------------------------------------------------------------------------------
+
+  - OpenJFX (JavaFX): GPL v2 with the Classpath Exception. https://openjfx.io
+  - AtlantaFX (mkpaz and contributors): MIT License. https://github.com/mkpaz/atlantafx
+  - The installers and portable zips bundle a Java runtime built from OpenJDK: GPL v2 with the
+    Classpath Exception; its legal notices are included in the runtime's legal/ folder.
+    https://openjdk.org

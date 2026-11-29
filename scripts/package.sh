@@ -61,6 +61,11 @@ COMMON=(
     --java-options "--enable-native-access=javafx.graphics,pantalla"
     --dest "$WORK/out"
 )
+case $OS in
+    linux) COMMON+=(--icon packaging/icons/pantalla.png) ;;
+    macos) COMMON+=(--icon packaging/icons/pantalla.icns) ;;
+    windows) COMMON+=(--icon packaging/icons/pantalla.ico) ;;
+esac
 
 installer() {
     local type=$1

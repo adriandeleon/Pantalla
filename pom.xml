@@ -56,12 +56,13 @@
                     <include>pantalla/about.properties</include>
                 </includes>
             </resource>
-            <!-- the license text, shown on the About page -->
+            <!-- license and credits, shown on the About page -->
             <resource>
                 <directory>${project.basedir}</directory>
                 <targetPath>pantalla</targetPath>
                 <includes>
                     <include>LICENSE</include>
+                    <include>NOTICE</include>
                 </includes>
             </resource>
         </resources>

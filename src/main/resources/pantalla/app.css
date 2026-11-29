@@ -39,3 +39,12 @@
 .slider-value {
     -fx-font-weight: bold;
 }
+
+/* "Gigabyte / AORUS only" tag on manufacturer-specific cards */
+.vendor-badge {
+    -fx-font-size: 0.8em;
+    -fx-padding: 2 8;
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-accent-fg;
+    -fx-background-radius: 10;
+}
