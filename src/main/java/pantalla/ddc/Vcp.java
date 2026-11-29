@@ -132,6 +132,11 @@ public final class Vcp {
     public static final int GB_GAMMA = 0xE007;             // 0 off, 1 = 1.8, …
     public static final int GB_COLOR_VIBRANCE = 0xE008;    // 0–20, default 10
     public static final int GB_CROSSHAIR = 0xE037;         // 0 off, 1–4 styles
+    public static final int GB_REFRESH_OVERLAY = 0xE022;   // Game Assist: refresh rate on screen, 0/1
+    public static final int GB_TIMER = 0xE023;             // Game Assist: 0 off, 1 count up, 2 count down
+    public static final int GB_COUNTER = 0xE028;           // Game Assist: gaming counter on screen, 0/1
+    public static final int GB_ADVANCE_CONTRAST = 0xE031;  // 0–2
+    public static final int GB_KVM = 0xE069;               // 0 USB-B, 1 USB-C
     /**
      * 6 axis Color: saturation then hue for each color, from 0xE073 to 0xE07E, both 0–100 as in
      * the menu. Saturation is written in menu units but read back doubled (menu 50 reads 100).
@@ -157,6 +162,22 @@ public final class Vcp {
     public static final List<Option> GB_GAMMAS = List.of(
             new Option(0, "Off"), new Option(1, "1.8"), new Option(2, "2.0"), new Option(3, "2.2"),
             new Option(4, "2.4"), new Option(5, "2.6"));
+
+    /** The KVM switch: which USB upstream port (and the input bound to it) the monitor uses. */
+    public static final List<Option> GB_KVM_PORTS = List.of(new Option(0, "USB-B"), new Option(1, "USB-C"));
+
+    /** Off and Count Up confirmed; Count Down from the manual's order. */
+    public static final List<Option> GB_TIMERS = List.of(
+            new Option(0, "Off"), new Option(1, "Count up"), new Option(2, "Count down"));
+
+    public static final List<Option> GB_ADVANCE_CONTRAST_LEVELS = List.of(
+            new Option(0, "Off"), new Option(1, "1"), new Option(2, "2"));
+
+    /**
+     * Display scaling (0x86) as the FI32U's Display Mode: the only values it accepts. 1:1 (greyed
+     * out at native resolution) and the 22–27-inch modes have values not yet known.
+     */
+    public static final List<Option> FI32U_DISPLAY_MODES = List.of(new Option(0x02, "Full"), new Option(0x05, "Aspect"));
 
     public static final List<Option> GB_CROSSHAIRS = List.of(
             new Option(0, "Off"), new Option(1, "1"), new Option(2, "2"), new Option(3, "3"), new Option(4, "4"));
@@ -187,6 +208,16 @@ public final class Vcp {
             all.add(new Option(v, names.getOrDefault(v, Integer.toString(v))));
         }
         return List.copyOf(all);
+    }
+
+    /** A readable name for an input code, including ones Pantalla doesn't offer to switch to. */
+    public static String inputName(int code) {
+        for (Option o : INPUTS) {
+            if (o.value() == code) {
+                return o.label();
+            }
+        }
+        return code == 0x10 ? "DisplayPort 2 / USB-C (0x10)" : "input 0x%02X".formatted(code);
     }
 
     private Vcp() {

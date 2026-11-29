@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
 
-import atlantafx.base.controls.Card;
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.PrimerDark;
 import atlantafx.base.theme.PrimerLight;
@@ -101,6 +100,7 @@ public final class App extends Application {
     /** Last known brightness and picture mode, for the tray menu (-1 = unknown). */
     private int trayBrightness = -1;
     private int trayPictureMode = -1;
+    private int trayKvm = -1;
     private boolean pollSupported = true;
     /**
      * Two-byte manufacturer codes the selected monitor has answered, and ones it hasn't.
@@ -142,8 +142,14 @@ public final class App extends Application {
                         choice("Aim Stabilizer", Vcp.GB_AIM_STABILIZER, Vcp.OFF_ON, false),
                         choice("Super Resolution", Vcp.GB_SUPER_RESOLUTION, Vcp.GB_SUPER_RESOLUTION_LEVELS, false),
                         level("Low Blue Light", Vcp.GB_LOW_BLUE_LIGHT),
+                        choice("Display mode", Vcp.DISPLAY_SCALING, Vcp.FI32U_DISPLAY_MODES, false),
+                        hint("Other monitors show these greyed out.")),
+                vendorCard("Game Assist", GIGABYTE,
                         choice("Crosshair", Vcp.GB_CROSSHAIR, Vcp.GB_CROSSHAIRS, false),
-                        hint("Other monitors show these greyed out."))));
+                        choice("Refresh rate", Vcp.GB_REFRESH_OVERLAY, Vcp.OFF_ON, false),
+                        choice("Gaming timer", Vcp.GB_TIMER, Vcp.GB_TIMERS, false),
+                        choice("Gaming counter", Vcp.GB_COUNTER, Vcp.OFF_ON, false),
+                        hint("On-screen overlays: refresh rate, timer and counter show in a corner of the screen."))));
         List<Node> axes = new ArrayList<>();
         for (int i = 0; i < Vcp.GB_SIX_AXIS_NAMES.size(); i++) {
             String color = Vcp.GB_SIX_AXIS_NAMES.get(i);
@@ -160,6 +166,7 @@ public final class App extends Application {
                         level("User blue", Vcp.GB_USER_BLUE),
                         choice("Gamma", Vcp.GB_GAMMA, Vcp.GB_GAMMAS, false),
                         level("Color vibrance", Vcp.GB_COLOR_VIBRANCE),
+                        choice("Advance contrast", Vcp.GB_ADVANCE_CONTRAST, Vcp.GB_ADVANCE_CONTRAST_LEVELS, false),
                         hint("Kept per picture mode. The user levels apply with the User Define "
                                 + "color temperature.")),
                 vendorCard("6 axis color", GIGABYTE, axes.toArray(Node[]::new)),
@@ -180,7 +187,14 @@ public final class App extends Application {
         pageMap.put("Input", page(
                 card("Input",
                         choice("Source", Vcp.INPUT_SOURCE, Vcp.INPUTS, true),
-                        hint("Switching away from this computer's input blanks this screen."))));
+                        hint("Switching away from this computer's input blanks this screen. The monitor only "
+                                + "takes input changes from the computer it's showing, so switch back with its "
+                                + "buttons or from the other computer.")),
+                vendorCard("KVM switch", GIGABYTE,
+                        choice("Use", Vcp.GB_KVM, Vcp.GB_KVM_PORTS, true),
+                        hint("Moves the screen, keyboard and mouse to the computer on the other USB port, as "
+                                + "set in the monitor's KVM Wizard.")),
+                sharedCard()));
         pageMap.put("Audio", page(
                 card("Audio",
                         level("Volume", Vcp.VOLUME))));
@@ -210,6 +224,11 @@ public final class App extends Application {
         stage.setScene(scene);
         stage.setMinWidth(640);
         stage.setMinHeight(420);
+        stage.focusedProperty().addListener((obs, was, focused) -> {
+            if (focused) {
+                learnHomeInput();
+            }
+        });
         stage.setOnCloseRequest(e -> {
             if (!quitting && closeHidesWindow()) {
                 e.consume();
@@ -348,6 +367,11 @@ public final class App extends Application {
                         .map(n -> pantalla.tray.TrayMenu.Item.action("profile:" + n, n, true))
                         .toList()));
             }
+            if (vendorAnswered.contains(Vcp.GB_KVM)) {
+                items.add(pantalla.tray.TrayMenu.Item.submenu("KVM switch", Vcp.GB_KVM_PORTS.stream()
+                        .map(o -> pantalla.tray.TrayMenu.Item.radio("kvm:" + o.value(), o.label(), o.value() == trayKvm))
+                        .toList()));
+            }
             items.add(pantalla.tray.TrayMenu.Item.action("undo", "Back to when Pantalla opened",
                     sessionStart.containsKey(m.name())));
         }
@@ -381,11 +405,110 @@ public final class App extends Application {
                 Thread.sleep(500);
                 return null;
             }, ignored -> readAll(m, "Switched picture mode from the tray"));
+        } else if (id.startsWith("kvm:") && vendorAnswered.contains(Vcp.GB_KVM)) {
+            int port = Integer.parseInt(id.substring("kvm:".length()));
+            if (port != trayKvm && confirm("Switch the KVM to " + (port == 0 ? "USB-B" : "USB-C") + "?",
+                    "The screen, keyboard and mouse move to the computer on that port.", "Switch", true)) {
+                worker.write(m, Vcp.GB_KVM, port);
+                reread(m, Vcp.GB_KVM, Vcp.INPUT_SOURCE);
+            } else {
+                lastTrayMenu = null; // resend, so the panel's radio goes back
+                pushTray();
+            }
         } else if (id.startsWith("profile:")) {
             applyProfile(id.substring("profile:".length()));
         } else if (id.equals("undo") && sessionStart.containsKey(m.name())) {
             restore(m, sessionStart.get(m.name()));
         }
+    }
+
+    // ---------------------------------------------------------- shared monitor
+
+    private final java.util.Optional<pantalla.os.DisplayWake.Method> wake = pantalla.os.DisplayWake.here();
+    private final Label homeLabel = new Label();
+    /** When this computer's display was last cycled, so it happens at most every WAKE_INTERVAL. */
+    private volatile long lastWakeNanos;
+    private static final long WAKE_INTERVAL_NANOS = 10_000_000_000L;
+    private volatile boolean waking;
+
+    /** Remembers the input the monitor shows while Pantalla's window has focus: this computer's. */
+    private void learnHomeInput() {
+        DdcMonitor m = monitorBox.getValue();
+        if (m == null) {
+            return;
+        }
+        worker.submit(() -> {
+            try {
+                return m.get(Vcp.INPUT_SOURCE).option();
+            } catch (DdcException e) {
+                return -1;
+            }
+        }, input -> {
+            if (input >= 0 && input != settings.homeInput(m.name())) {
+                try {
+                    settings.setHomeInput(m.name(), input);
+                } catch (IOException e) {
+                    showError(e);
+                }
+            }
+            showHomeInput();
+        });
+    }
+
+    private void showHomeInput() {
+        DdcMonitor m = monitorBox.getValue();
+        int home = m == null ? -1 : settings.homeInput(m.name());
+        homeLabel.setText(home < 0 ? "Not known yet: click in this window once."
+                : Vcp.inputName(home));
+    }
+
+    /**
+     * Part of every poll: when the monitor shows another input than this computer's, retrain this
+     * computer's display link every few seconds (invisible while the monitor shows the other
+     * computer), so switching back finds a picture instead of "no signal".
+     */
+    private void checkSharedInput(DdcMonitor m, int input) {
+        int home = settings.homeInput(m.name());
+        if (!settings.fixPicture() || wake.isEmpty() || home < 0 || input < 0 || input == home || waking
+                || System.nanoTime() - lastWakeNanos < WAKE_INTERVAL_NANOS) {
+            return;
+        }
+        waking = true;
+        lastWakeNanos = System.nanoTime();
+        Thread t = new Thread(() -> {
+            try {
+                if (!pantalla.os.DisplayWake.desktopBlanked(wake.get())) {
+                    pantalla.os.DisplayWake.cycle(wake.get(), 2000);
+                }
+            } catch (IOException | InterruptedException e) {
+                // try again on a later poll
+            } finally {
+                waking = false;
+            }
+        }, "display-wake");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private Node sharedCard() {
+        javafx.scene.control.CheckBox fix = new javafx.scene.control.CheckBox(
+                "Bring the picture back when the monitor switches back to this computer");
+        fix.setSelected(settings.fixPicture());
+        fix.setDisable(wake.isEmpty());
+        fix.selectedProperty().addListener((obs, old, on) -> {
+            try {
+                settings.setFixPicture(on);
+            } catch (IOException e) {
+                showError(e);
+            }
+        });
+        homeLabel.getStyleClass().add("info-value");
+        showHomeInput();
+        String how = wake.map(w -> "While the monitor shows another computer, Pantalla briefly turns this "
+                + "computer's display output off and on every 10 seconds (" + w.name() + "), so the "
+                + "DisplayPort link is ready when you switch back.")
+                .orElse("Not available on this desktop.");
+        return card("Shared monitor", fix, row("This computer", homeLabel, null), hint(how));
     }
 
     // ---------------------------------------------------------------- startup
@@ -516,6 +639,9 @@ public final class App extends Application {
             Map.entry("Black level", Material2AL.INVERT_COLORS),
             Map.entry("Input", Material2MZ.SETTINGS_INPUT_HDMI),
             Map.entry("Audio", Material2MZ.VOLUME_UP),
+            Map.entry("Shared monitor", Material2AL.DEVICES),
+            Map.entry("KVM switch", Material2MZ.SWAP_HORIZ),
+            Map.entry("Game Assist", Material2AL.GPS_FIXED),
             Map.entry("Profiles", Material2AL.BOOKMARKS),
             Map.entry("History", Material2AL.HISTORY),
             Map.entry("Information", Material2AL.COMPUTER),
@@ -582,6 +708,10 @@ public final class App extends Application {
                 vendorMissing.clear();
                 refreshHistory();
                 readAll(m, null);
+                showHomeInput();
+                if (stage.isFocused()) {
+                    learnHomeInput();
+                }
                 if (!sessionStart.containsKey(m.name())) {
                     snapshot(m, "Opened the app", start -> {
                         sessionStart.put(m.name(), start);
@@ -665,7 +795,11 @@ public final class App extends Application {
         return bar;
     }
 
-    private static Card card(String title, Node... rows) {
+    /**
+     * A titled card. A plain VBox styled like AtlantaFX's Card ({@code .pcard} in app.css):
+     * Card measures its height as if wrapped text were one line, which clipped longer notes.
+     */
+    private static VBox card(String title, Node... rows) {
         Label header = new Label(title);
         header.getStyleClass().add(Styles.TITLE_4);
         if (CARD_ICONS.containsKey(title)) {
@@ -674,9 +808,12 @@ public final class App extends Application {
             header.setGraphic(i);
             header.setGraphicTextGap(10);
         }
-        Card card = new Card();
-        card.setHeader(header);
-        card.setBody(new VBox(12, rows));
+        HBox headerRow = new HBox(10, header);
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+        headerRow.getStyleClass().add("pcard-header");
+        VBox body = new VBox(12, rows);
+        VBox card = new VBox(14, headerRow, body);
+        card.getStyleClass().add("pcard");
         return card;
     }
 
@@ -684,15 +821,13 @@ public final class App extends Application {
      * A card of manufacturer-specific settings, badged so it's clear they aren't standard
      * DDC/CI and only work on that maker's monitors.
      */
-    private static Card vendorCard(String title, String vendor, Node... rows) {
-        Card card = card(title, rows);
+    private static VBox vendorCard(String title, String vendor, Node... rows) {
+        VBox card = card(title, rows);
         Label badge = new Label(vendor + " only");
         badge.getStyleClass().add("vendor-badge");
         Tooltip.install(badge, new Tooltip("Uses " + vendor + "'s own DDC/CI codes. "
                 + "Greyed out on monitors that don't answer them."));
-        HBox header = new HBox(10, card.getHeader(), badge);
-        header.setAlignment(Pos.CENTER_LEFT);
-        card.setHeader(header);
+        ((HBox) card.getChildren().getFirst()).getChildren().add(badge);
         return card;
     }
 
@@ -899,9 +1034,19 @@ public final class App extends Application {
             if (monitor == null) {
                 return;
             }
-            if (confirm && !confirm("Switch to " + option.label() + "?",
-                    "If this computer isn't connected to " + option.label()
-                            + ", this screen goes dark. Use the monitor's buttons to switch back.",
+            if (confirm && code == Vcp.GB_KVM && !confirm("Switch the KVM to " + option.label() + "?",
+                    "The screen, keyboard and mouse move to the computer on the monitor's " + option.label()
+                            + " port. Switch back with the monitor's buttons or from that computer.",
+                    "Switch", true)) {
+                f.updating = true;
+                group.selectToggle(old);
+                f.updating = false;
+                return;
+            }
+            if (confirm && code != Vcp.GB_KVM && !confirm("Switch to " + option.label() + "?",
+                    "If this computer isn't connected to " + option.label() + ", this screen goes dark. "
+                            + "The monitor only takes input changes from the computer it's showing, so switch "
+                            + "back with its buttons or from the other computer.",
                     "Switch input", true)) {
                 f.updating = true;
                 group.selectToggle(old);
@@ -1405,6 +1550,9 @@ public final class App extends Application {
                 } else if (f.code == Vcp.GB_PICTURE_MODE) {
                     trayPictureMode = r.option();
                     pushTray();
+                } else if (f.code == Vcp.GB_KVM) {
+                    trayKvm = r.option();
+                    pushTray();
                 }
             } else {
                 if (DdcPacket.isVendor(f.code) && result instanceof DdcException.Unsupported) {
@@ -1423,7 +1571,19 @@ public final class App extends Application {
     private void pollForChanges() {
         DdcMonitor m = monitorBox.getValue();
         boolean dragging = sliders.stream().anyMatch(Slider::isValueChanging);
-        if (m == null || !pollSupported || dragging || !worker.idle()) {
+        if (m == null || dragging || !worker.idle()) {
+            return;
+        }
+        if (settings.fixPicture() && wake.isPresent() && settings.homeInput(m.name()) >= 0) {
+            worker.submit(() -> {
+                try {
+                    return m.get(Vcp.INPUT_SOURCE).option();
+                } catch (DdcException e) {
+                    return -1;
+                }
+            }, input -> checkSharedInput(m, input));
+        }
+        if (!pollSupported) {
             return;
         }
         worker.submit(() -> {

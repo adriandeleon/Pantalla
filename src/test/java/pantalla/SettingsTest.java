@@ -34,4 +34,18 @@ class SettingsTest {
         assertFalse(again.closeToTray());
         assertFalse(again.autostartInTray());
     }
+
+    @Test
+    void homeInputIsPerMonitorAndRemembered() throws IOException {
+        Path file = dir.resolve("settings.properties");
+        Settings s = new Settings(file);
+        org.junit.jupiter.api.Assertions.assertEquals(-1, s.homeInput("AORUS FI32U"));
+        assertTrue(s.fixPicture());
+        s.setHomeInput("AORUS FI32U", 0x0F);
+        s.setFixPicture(false);
+        Settings again = new Settings(file);
+        org.junit.jupiter.api.Assertions.assertEquals(0x0F, again.homeInput("AORUS FI32U"));
+        org.junit.jupiter.api.Assertions.assertEquals(-1, again.homeInput("Other"));
+        assertFalse(again.fixPicture());
+    }
 }

@@ -35,7 +35,7 @@ final class Profiles {
             Vcp.GB_BLACK_EQUALIZER, Vcp.GB_OVERDRIVE, Vcp.GB_AIM_STABILIZER,
             Vcp.GB_SUPER_RESOLUTION, Vcp.GB_LOW_BLUE_LIGHT,
             Vcp.GB_COLOR_TEMP, Vcp.GB_USER_RED, Vcp.GB_USER_GREEN, Vcp.GB_USER_BLUE,
-            Vcp.GB_GAMMA, Vcp.GB_COLOR_VIBRANCE,
+            Vcp.GB_GAMMA, Vcp.GB_COLOR_VIBRANCE, Vcp.GB_ADVANCE_CONTRAST,
             0xE073, 0xE074, 0xE075, 0xE076, 0xE077, 0xE078,
             0xE079, 0xE07A, 0xE07B, 0xE07C, 0xE07D, 0xE07E);
 

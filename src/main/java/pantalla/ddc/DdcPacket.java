@@ -87,10 +87,10 @@ public final class DdcPacket {
             int replied = ((r[4] & 0xFF) << 8) | (r[5] & 0xFF);
             if (replied != code) {
                 // the monitor answers unknown sub-codes by repeating its previous reply
-                throw new Retry("reply is for feature 0x%04X, not 0x%04X".formatted(replied, code));
+                throw new WrongCode("reply is for feature 0x%04X, not 0x%04X".formatted(replied, code));
             }
         } else if ((r[4] & 0xFF) != code) {
-            throw new Retry("reply is for feature 0x%02X, not 0x%02X".formatted(r[4] & 0xFF, code));
+            throw new WrongCode("reply is for feature 0x%02X, not 0x%02X".formatted(r[4] & 0xFF, code));
         }
         if (r[3] != 0) {
             throw new DdcException.Unsupported(code);
@@ -120,8 +120,18 @@ public final class DdcPacket {
     }
 
     /** A transient failure: asking again usually works. */
-    public static final class Retry extends DdcException {
+    public static class Retry extends DdcException {
         public Retry(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * A clean reply for a different feature. Usually a collision too, but a monitor that keeps
+     * answering a manufacturer code this way doesn't have it.
+     */
+    public static final class WrongCode extends Retry {
+        public WrongCode(String message) {
             super(message);
         }
     }

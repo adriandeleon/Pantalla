@@ -64,9 +64,9 @@ class DdcPacketTest {
     }
 
     @Test
-    void aVendorReplyForAnotherSubCodeIsRetried() {
+    void aVendorReplyForAnotherSubCodeIsAWrongCode() {
         // unknown sub-codes are answered with a copy of the previous reply
-        assertThrows(DdcPacket.Retry.class,
+        assertThrows(DdcPacket.WrongCode.class,
                 () -> DdcPacket.parseGetReply(0xE0FE, bytes("6e 88 02 00 e0 02 00 14 00 0a 48")));
     }
 
@@ -77,9 +77,10 @@ class DdcPacketTest {
     }
 
     @Test
-    void aBadChecksumIsRetried() {
-        assertThrows(DdcPacket.Retry.class,
+    void aBadChecksumIsRetriedButIsNotAWrongCode() {
+        DdcPacket.Retry e = assertThrows(DdcPacket.Retry.class,
                 () -> DdcPacket.parseGetReply(0x10, bytes("6e 88 02 00 10 00 00 64 00 28 e9")));
+        assertFalse(e instanceof DdcPacket.WrongCode);
     }
 
     @Test

@@ -60,7 +60,7 @@ write Black Equalizer = 10:       51 85 03 E0 02 00 0A <chk>
 | `E0 2C` | Picture Mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7 Custom 1, 8 Custom 2, 9 Custom 3 | write tested. The manual lists "VS mode" and "Green" instead; this firmware shows Arcade |
 | `E0 31` | Picture → Advance Contrast | 0–2 | confirmed (0 → 1) |
 | `E0 37` | Game Assist → Crosshair | 0 off, 1–4 styles | confirmed (published) |
-| `E0 69` | KVM switch | 0 USB-B, 1 USB-C | published, answers here |
+| `E0 69` | KVM switch | 0 USB-B, 1 USB-C | published; reads 0 with the DisplayPort computer on USB-B. Whether the monitor takes it from the computer it isn't showing: not tested yet |
 | `E0 73`–`7E` | 6 axis Color: saturation, hue for R, G, B, then (presumably) C, M, Y | 0–100 as in the menu | **saturation reads back doubled** (menu 50 reads 100, menu 100 reads 200, although the reported maximum is 100) but is **written in menu units** |
 
 ## Standard MCCS codes

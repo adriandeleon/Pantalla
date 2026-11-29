@@ -96,3 +96,12 @@
 .button .ikonli-font-icon {
     -fx-icon-size: 16px;
 }
+
+/* Cards (in place of AtlantaFX's Card, same look) */
+.pcard {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 14 16 16 16;
+}

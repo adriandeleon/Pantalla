@@ -174,6 +174,7 @@ public final class MacPlatform implements DdcPlatform {
             body[body.length - 1] = (byte) DdcPacket.xor(0x6E, body, 0, body.length - 1);
 
             DdcException last = null;
+            boolean wrongCodeEveryTime = true;
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 try {
                     write(body);
@@ -183,11 +184,13 @@ public final class MacPlatform implements DdcPlatform {
                     throw e;
                 } catch (DdcException e) {
                     last = e;
+                    // only a clean reply naming another code means "no such code" (the monitor
+                    // repeats its previous reply); garbled or short ones are collisions: retry
+                    wrongCodeEveryTime &= e instanceof DdcPacket.WrongCode;
                     sleep(20L * (attempt + 1));
                 }
             }
-            if (DdcPacket.isVendor(code)) {
-                // monitors without the code just repeat their previous reply
+            if (DdcPacket.isVendor(code) && wrongCodeEveryTime) {
                 throw new DdcException.Unsupported(code, last.getMessage());
             }
             throw last;

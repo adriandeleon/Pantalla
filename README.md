@@ -26,8 +26,12 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
 ...) use the same scheme, but their code lists may differ. Not available on Windows (see below).
 
 - **Picture mode:** Standard, Arcade, FPS, RTS/RPG, Movie, Reader, sRGB, Custom 1–3
-- **Gaming:** Black Equalizer, overdrive, Aim Stabilizer, Super Resolution, Low Blue Light, crosshair
-- **Color:** color temperature with user R/G/B levels, gamma, color vibrance, 6 axis color
+- **Gaming:** Black Equalizer, overdrive, Aim Stabilizer, Super Resolution, Low Blue Light, display
+  mode (Full / Aspect)
+- **Game Assist:** crosshair, refresh-rate overlay, gaming timer, gaming counter
+- **Color:** color temperature with user R/G/B levels, gamma, color vibrance, Advance Contrast, 6 axis
+  color
+- **KVM switch:** move the screen, keyboard and mouse to the computer on the other USB port
 
 ![Pantalla's Color page](docs/screenshot-color.png)
 
@@ -39,7 +43,10 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
 - **History:** your settings are snapshotted when the app opens, before a profile is applied, before
   a factory reset and before a restore, so you can experiment freely and go back. "Back to when the
   app opened" undoes everything from this session; any snapshot can be restored or saved by hand.
-- **Tray icon:** brightness presets, picture mode, profiles and "Back to when Pantalla opened" from
+- **Shared monitor:** with the monitor connected to two computers, switching back to this one can
+  leave "no signal" until the graphics card retrains its DisplayPort link; Pantalla does that for you
+  while the monitor shows the other computer (GNOME, KDE, X11)
+- **Tray icon:** brightness presets, picture mode, KVM switch, profiles and "Back to when Pantalla opened" from
   the system tray / menu bar; closing the window keeps Pantalla running there (both optional, under
   System). Linux uses the StatusNotifierItem D-Bus protocol (KDE, and GNOME with the
   [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)); Windows

@@ -24,7 +24,8 @@ class VcpTest {
     void optionListsHaveUniqueValues() {
         for (List<Vcp.Option> options : List.of(Vcp.COLOR_PRESETS, Vcp.INPUTS, Vcp.GB_PICTURE_MODES,
                 Vcp.GB_OVERDRIVE_LEVELS, Vcp.GB_SUPER_RESOLUTION_LEVELS, Vcp.GB_COLOR_TEMPS, Vcp.GB_GAMMAS,
-                Vcp.GB_CROSSHAIRS, Vcp.OFF_ON)) {
+                Vcp.GB_CROSSHAIRS, Vcp.OFF_ON, Vcp.GB_KVM_PORTS, Vcp.GB_TIMERS, Vcp.GB_ADVANCE_CONTRAST_LEVELS,
+                Vcp.FI32U_DISPLAY_MODES)) {
             assertEquals(options.size(), new HashSet<>(options.stream().map(Vcp.Option::value).toList()).size());
         }
     }
@@ -41,5 +42,12 @@ class VcpTest {
         for (int code : List.of(Vcp.GB_BLACK_EQUALIZER, Vcp.GB_OVERDRIVE, Vcp.GB_PICTURE_MODE, Vcp.GB_CROSSHAIR)) {
             assertTrue(DdcPacket.isVendor(code));
         }
+    }
+
+    @Test
+    void inputNamesIncludeOnesNotOffered() {
+        assertEquals("DisplayPort", Vcp.inputName(0x0F));
+        assertEquals("DisplayPort 2 / USB-C (0x10)", Vcp.inputName(0x10));
+        assertEquals("input 0x2A", Vcp.inputName(0x2A));
     }
 }

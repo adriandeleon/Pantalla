@@ -133,6 +133,7 @@ public final class LinuxPlatform implements DdcPlatform {
         @Override
         public VcpReply get(int code) throws DdcException {
             DdcException last = null;
+            boolean wrongCodeEveryTime = true;
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 try {
                     device.select(DdcPacket.DDC_ADDRESS);
@@ -143,11 +144,13 @@ public final class LinuxPlatform implements DdcPlatform {
                     throw e;
                 } catch (DdcException e) {
                     last = e;
+                    // only a clean reply naming another code means "no such code" (the monitor
+                    // repeats its previous reply); garbled or short ones are collisions: retry
+                    wrongCodeEveryTime &= e instanceof DdcPacket.WrongCode;
                     sleep(WRITE_DELAY_MS * (attempt + 1));
                 }
             }
-            if (DdcPacket.isVendor(code)) {
-                // monitors without the code just repeat their previous reply
+            if (DdcPacket.isVendor(code) && wrongCodeEveryTime) {
                 throw new DdcException.Unsupported(code, last.getMessage());
             }
             throw last;
