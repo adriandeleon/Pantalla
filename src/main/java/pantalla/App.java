@@ -122,18 +122,7 @@ public final class App extends Application {
     static final String WAKE_ARG = "--wake";
 
     private static int wakeFromCommandLine() {
-        var method = pantalla.os.DisplayWake.here();
-        if (method.isEmpty()) {
-            System.err.println("pantalla --wake: not supported on this desktop");
-            return 2;
-        }
-        try {
-            pantalla.os.DisplayWake.cycle(method.get(), WAKE_OFF_MILLIS);
-            return 0;
-        } catch (IOException | InterruptedException e) {
-            System.err.println("pantalla --wake: " + e.getMessage());
-            return 1;
-        }
+        return Wake.run();
     }
 
     @Override
@@ -436,7 +425,7 @@ public final class App extends Application {
 
     private final java.util.Optional<pantalla.os.DisplayWake.Method> wake = pantalla.os.DisplayWake.here();
     /** How long the display stays off: what reliably retrained the FI32U's DisplayPort link. */
-    private static final long WAKE_OFF_MILLIS = 3000;
+    private static final long WAKE_OFF_MILLIS = Wake.OFF_MILLIS;
     private volatile boolean waking;
 
     /**
@@ -465,7 +454,7 @@ public final class App extends Application {
         t.start();
     }
 
-    /** The command a keyboard shortcut should run: the installed launcher, or this java with --wake. */
+    /** The command a keyboard shortcut should run: the installed launcher, or the JavaFX-free Wake class. */
     private static String wakeCommand() {
         String launcher = System.getProperty("jpackage.app-path");
         if (launcher != null && !launcher.isBlank()) {
@@ -473,7 +462,7 @@ public final class App extends Application {
         }
         String java = ProcessHandle.current().info().command().orElse("java");
         String modulePath = System.getProperty("jdk.module.path", "target/classes:target/lib");
-        return "\"" + java + "\" -p \"" + modulePath + "\" -m pantalla/pantalla.App " + WAKE_ARG;
+        return "\"" + java + "\" -p \"" + modulePath + "\" -m pantalla/pantalla.Wake";
     }
 
     /**

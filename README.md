@@ -46,7 +46,7 @@ app. They were decoded on an AORUS FI32U; other Gigabyte models from the same fa
   app opened" undoes everything from this session; any snapshot can be restored or saved by hand.
 - **Shared monitor:** with the monitor connected to two computers, switching back to this one can
   leave "no signal" until the graphics card resyncs. **Bring the picture back** fixes it (Input page,
-  tray menu, or `pantalla --wake` on a keyboard shortcut, since the screen is black when you need it;
+  tray menu, or a keyboard shortcut running `pantalla --wake` (installed app) or `java -p target/classes:target/lib -m pantalla/pantalla.Wake` (from source), since the screen is black when you need it;
   GNOME, KDE, X11)
 - **Tray icon:** brightness presets, picture mode, KVM switch, profiles and "Back to when Pantalla opened" from
   the system tray / menu bar; closing the window keeps Pantalla running there (both optional, under
