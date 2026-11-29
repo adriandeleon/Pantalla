@@ -58,6 +58,7 @@ write Black Equalizer = 10:       51 85 03 E0 02 00 0A <chk>
 | `E0 27` | Gaming timer running | 1 while counting | published as pause (0) / resume (1) |
 | `E0 28` | Game Assist → AORUS Info → Gaming Counter | 0 off, 1 on | confirmed (published) |
 | `E0 2C` | Picture Mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7 Custom 1, 8 Custom 2, 9 Custom 3 | write tested. The manual lists "VS mode" and "Green" instead; this firmware shows Arcade |
+| `E0 31` | Picture → Advance Contrast | 0–2 | confirmed (0 → 1) |
 | `E0 37` | Game Assist → Crosshair | 0 off, 1–4 styles | confirmed (published) |
 | `E0 69` | KVM switch | 0 USB-B, 1 USB-C | published, answers here |
 | `E0 73`–`7E` | 6 axis Color: saturation, hue for R, G, B, then (presumably) C, M, Y | 0–100 as in the menu | **saturation reads back doubled** (menu 50 reads 100, menu 100 reads 200, although the reported maximum is 100) but is **written in menu units** |
@@ -77,7 +78,7 @@ What this monitor answers, from a full scan of `0x00`–`0xFF`:
 | `0x14` | Color preset | `01` sRGB, `02` Native, `04` 5000 K, `05` 6500 K, `06` 7500 K, `08` 9300 K, `0B` User |
 | `0x16` / `0x18` / `0x1A` | RGB gain | reports values ~120 with a maximum of 100: the real range is probably 0–255 |
 | `0x6C` / `0x6E` / `0x70` | RGB black level | 0–100, writable |
-| `0x60` | Input source | `0F` DisplayPort confirmed; HDMI 1 `11`, HDMI 2 `12`, USB-C `1B` are the usual values, unconfirmed. The capability string also lists VGA/DVI inputs the monitor doesn't have |
+| `0x60` | Input source | `0F` DisplayPort confirmed; `10` is another computer's input on the test setup (a Mac). **The monitor ignores input changes sent by a computer it isn't currently showing**, so DDC/CI can switch away from the computer sending the request but not back to it; HDMI 1 `11`, HDMI 2 `12`, USB-C `1B` are the usual values, unconfirmed. The capability string also lists VGA/DVI inputs the monitor doesn't have |
 | `0x62` | Audio volume | 0–100 |
 | `0x86` | Display scaling = **Gaming → Display Mode** | `02` Full, `05` Aspect, both **writable**; every other value 01–10 is refused. 1:1 and the 22″–27″ sizes: values unknown |
 | `0x87` | Sharpness | 0–10 |
@@ -107,9 +108,8 @@ Range and value as read on a Custom 1 picture mode. Help welcome.
 | `E0 2B` | 18 | 1 | published as the timer/info location; didn't change when Info Location was changed |
 | `E0 2D` | 3 | 2 | |
 | `E0 2E` | 2 | 5 | value above its maximum |
-| `E0 2F` | 5 | 1 | |
+| `E0 2F` | 5 | 1 | went 1 → 0 when LED Indicator, OSD Display Time and OSD Transparency were changed together: one of those |
 | `E0 30` | 30 | 15 | an OSD time or transparency? |
-| `E0 31` | 2 | 0 | |
 | `E0 32`–`35` | 7 | 8, 7, 7, 3 | |
 | `E0 38` | 65535 | 17927 | |
 | `E0 40`–`48` | 4 | 256, 1, 2, 4, 8, …, 128 | a bit table |
@@ -128,7 +128,26 @@ Range and value as read on a Custom 1 picture mode. Help welcome.
 | `E0 72` | 1 | 1 | |
 
 Menu settings that didn't move any code over DDC/CI (so far): Game Assist → Info Location,
-Game Assist → Display Alignment.
+Game Assist → Display Alignment, and two of LED Indicator / OSD Display Time / OSD Transparency.
+Display Mode 1:1 is greyed out in the menu when the input is already at the native 3840×2160.
+
+## When a shared monitor comes back without a picture
+
+With the FI32U connected to two computers, switching it to the other one and back can leave the
+first with "DisplayPort: no signal" even though the computer still shows the monitor as connected
+and active (seen with an NVIDIA card on GNOME/Wayland). Power-cycling the monitor didn't help;
+turning the display output off and on from the computer did, which retrains the DisplayPort link:
+
+```bash
+busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig \
+    org.gnome.Mutter.DisplayConfig PowerSaveMode i 3
+sleep 3
+busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig \
+    org.gnome.Mutter.DisplayConfig PowerSaveMode i 0
+```
+
+(Run it over SSH or from another screen, or blind: it only blanks and wakes the display.) Locking
+the screen and waking it, or letting it blank for inactivity, should do the same.
 
 ## How to check your own monitor
 
