@@ -54,7 +54,7 @@ write Black Equalizer = 10:       51 85 03 E0 02 00 0A <chk>
 | `E0 0B` | Low Blue Light | 0–10, 0 = off | published, answers here |
 | `E0 0D` | Super Resolution | 0 off, 1–4 | |
 | `E0 22` | Game Assist → AORUS Info → Refresh Rate overlay | 0 off, 1 on | confirmed (published) |
-| `E0 23` | Game Assist → AORUS Info → Gaming Timer | 0 Off, 1 Count Up; 2 presumably Count Down | confirmed (published) |
+| `E0 23` | Game Assist → AORUS Info → Gaming Timer | 0 Off, 1 Count Up, 2 Count Down | confirmed (2 read back as Count Down) |
 | `E0 27` | Gaming timer running | 1 while counting | published as pause (0) / resume (1) |
 | `E0 28` | Game Assist → AORUS Info → Gaming Counter | 0 off, 1 on | confirmed (published) |
 | `E0 2C` | Picture Mode | 0 Standard, 1 Arcade, 2 FPS, 3 RTS/RPG, 4 Movie, 5 Reader, 6 sRGB, 7 Custom 1, 8 Custom 2, 9 Custom 3 | write tested. The manual lists "VS mode" and "Green" instead; this firmware shows Arcade |
@@ -103,8 +103,8 @@ Range and value as read on a Custom 1 picture mode. Help welcome.
 | `E0 15` | 3 | 3 | |
 | `E0 18` | 1 | 0 | |
 | `E0 19` | 1 | 1 | |
-| `E0 25` | 9960 | 0 | gaming timer start value (published as `E0 26`, minutes·100 + seconds) |
-| `E0 29` | 100 | 0 | gaming counter value (published as `E0 2A`) |
+| `E0 25` | 9960 | 0 | likely the gaming timer start value (minutes·100 + seconds). Writing 130 (1:30) was ignored: it still read 0 |
+| `E0 29` | 100 | 0 | likely the gaming counter value. Writing 7 with the counter shown was ignored: it still read 0 |
 | `E0 2B` | 18 | 1 | published as the timer/info location; didn't change when Info Location was changed |
 | `E0 2D` | 3 | 2 | |
 | `E0 2E` | 2 | 5 | value above its maximum |
