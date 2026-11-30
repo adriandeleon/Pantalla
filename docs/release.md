@@ -58,14 +58,15 @@ gh secret set LINUX_GPG_PASSPHRASE --repo adriandeleon/Pantalla   # prompts; ski
 With the same `.p12` and `.p8` files used for Torrenta:
 
 ```bash
-base64 -i DeveloperID.p12 | gh secret set MACOS_CERT_P12 --repo adriandeleon/Pantalla
+test -s DeveloperID.p12 && base64 < DeveloperID.p12 | gh secret set MACOS_CERT_P12 --repo adriandeleon/Pantalla
 gh secret set MACOS_CERT_PASSWORD --repo adriandeleon/Pantalla            # prompts
-base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set APPLE_API_KEY_P8 --repo adriandeleon/Pantalla
+test -s AuthKey_XXXXXXXXXX.p8 && base64 < AuthKey_XXXXXXXXXX.p8 | gh secret set APPLE_API_KEY_P8 --repo adriandeleon/Pantalla
 gh secret set APPLE_API_KEY_ID --repo adriandeleon/Pantalla               # prompts
 gh secret set APPLE_API_ISSUER --repo adriandeleon/Pantalla               # prompts
 ```
 
-Type the passwords at the prompt rather than piping `echo`, which adds a newline. Torrenta's
+Type the passwords at the prompt rather than piping `echo`, which adds a newline. The `test -s`
+keeps a mistyped file name from storing an empty secret (a pipe from a missing file sets one). Torrenta's
 `docs/release.md` describes how the certificate and the API key were made.
 
 ## Verifying a download
