@@ -1,0 +1,5 @@
+# Versions jkit (jkit-project.dev) uses for Pantalla: run `jkit sync` here to install and switch to them.
+# Keep in step with .mvn/wrapper/maven-wrapper.properties (./mvnw).
+[tools]
+jdk = { version = "25", vendor = "temurin" }
+maven = "3.10"

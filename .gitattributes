@@ -1,0 +1,2 @@
+# mvnw.cmd is CRLF on purpose (cmd.exe batch files want it): leave it byte-for-byte alone.
+mvnw.cmd -text

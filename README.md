@@ -87,7 +87,9 @@ signed and notarized by Apple. How to verify: [docs/release.md](docs/release.md#
 ## Requirements
 
 - JDK 25 or newer
-- Maven 3.9+
+- Maven 3.9+, or the bundled wrapper (`./mvnw`, `mvnw.cmd` on Windows), which fetches Maven 3.10
+- Optional: with [jkit](https://jkit-project.dev), `jkit sync` installs and switches to the JDK and Maven
+  pinned in `.jkit.toml`
 - Linux only: the `i2c-dev` module loaded (`sudo modprobe i2c-dev`) and read/write access to
   `/dev/i2c-*`. Installing `ddcutil` sets that up, or add yourself to the `i2c` group:
   `sudo usermod -aG i2c $USER`, then log in again.
